@@ -21,13 +21,15 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
   useEffect(() => {
     const generation = ++pollGeneration.current
     if (!companyId) return
-    api<Settings>(`/api/whatsapp/hosted?companyId=${encodeURIComponent(companyId)}`)
-      .then(result => { setSettings(result); onConnections(result.connections) })
-      .catch(cause => setError(cause instanceof Error ? cause.message : 'Could not load WhatsApp setup.'))
-    return () => { if (pollGeneration.current === generation) pollGeneration.current += 1 }
+    const refresh = () => api<Settings>(`/api/whatsapp/hosted?companyId=${encodeURIComponent(companyId)}`)
+      .then(result => { if (pollGeneration.current === generation) { setSettings(result); onConnections(result.connections) } })
+      .catch(cause => { if (pollGeneration.current === generation) setError(cause instanceof Error ? cause.message : 'Could not load WhatsApp setup.') })
+    void refresh()
+    const timer = window.setInterval(refresh, 5000)
+    return () => { window.clearInterval(timer); if (pollGeneration.current === generation) pollGeneration.current += 1 }
   }, [companyId, onConnections])
 
-  const companyConnections = data.connections.filter(item => item.companyId === companyId)
+  const companyConnections = (settings?.connections || data.connections).filter(item => item.companyId === companyId)
 
   async function reconcile(selectedCompanyId: string) {
     const result = await api<Settings>('/api/whatsapp/hosted', {
@@ -136,7 +138,7 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
 
     <section className="mt-4 overflow-hidden rounded-md border border-slate-200 bg-white">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3"><h2 className="text-sm font-semibold text-navy">Connected numbers</h2><span className="font-mono text-[10px] text-slate-400">{companyConnections.length}</span></div>
-      {companyConnections.length ? <Table><TableHeader><TableRow className="bg-slate-50/70"><TableHead>Number</TableHead><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead className="w-12" /></TableRow></TableHeader><TableBody>{companyConnections.map(number => <TableRow key={number.phoneNumberId}><TableCell className="font-mono text-xs">{number.displayPhone}</TableCell><TableCell>{number.verifiedName}</TableCell><TableCell><span className={number.webhookSubscribed ? 'text-teal' : 'text-amber-700'}>{number.webhookSubscribed ? <><CheckCircle2 className="mr-1 inline size-3.5" />Active</> : 'Needs attention'}</span></TableCell><TableCell className="text-right"><Button type="button" variant="ghost" size="icon-sm" title="Delete number" aria-label={`Delete ${number.displayPhone}`} disabled={Boolean(deleting)} onClick={() => void deleteNumber(number)} className="text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 /></Button></TableCell></TableRow>)}</TableBody></Table> : <div className="px-4 py-10 text-center"><p className="text-sm text-slate-500">No connected numbers.</p></div>}
+      {companyConnections.length ? <Table><TableHeader><TableRow className="bg-slate-50/70"><TableHead>Number</TableHead><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead className="w-12" /></TableRow></TableHeader><TableBody>{companyConnections.map(number => <TableRow key={number.phoneNumberId}><TableCell className="font-mono text-xs">{number.displayPhone}</TableCell><TableCell>{number.verifiedName}</TableCell><TableCell>{number.status === 'disconnected' ? <span className="text-red-600">Disconnected by user</span> : <span className={number.webhookSubscribed ? 'text-teal' : 'text-amber-700'}>{number.webhookSubscribed ? <><CheckCircle2 className="mr-1 inline size-3.5" />Active</> : 'Needs attention'}</span>}</TableCell><TableCell className="text-right"><Button type="button" variant="ghost" size="icon-sm" title="Delete number" aria-label={`Delete ${number.displayPhone}`} disabled={Boolean(deleting)} onClick={() => void deleteNumber(number)} className="text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 /></Button></TableCell></TableRow>)}</TableBody></Table> : <div className="px-4 py-10 text-center"><p className="text-sm text-slate-500">No connected numbers.</p></div>}
     </section>
   </div>
 }

@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/whatsapp", tags=["messages"])
 
 @router.get("/conversations")
 async def conversations(phoneNumberId: str, limit: int = 50, cursor: str | None = None, search: str = "", user: dict = Depends(require_user)):
-    await accessible_connection(user, phoneNumberId)
+    await accessible_connection(user, phoneNumberId, include_inactive=True)
     try:
         return await list_conversations(phoneNumberId, limit, cursor, search)
     except ValueError as error:
@@ -29,7 +29,7 @@ async def conversations(phoneNumberId: str, limit: int = 50, cursor: str | None 
 
 @router.get("/conversations/{contact_id}/messages")
 async def conversation_messages(contact_id: str, phoneNumberId: str, limit: int = 50, cursor: str | None = None, user: dict = Depends(require_user)):
-    await accessible_connection(user, phoneNumberId)
+    await accessible_connection(user, phoneNumberId, include_inactive=True)
     if not re.fullmatch(r"[1-9]\d{6,14}", contact_id):
         raise HTTPException(400, "Invalid customer number.")
     try:
@@ -40,7 +40,7 @@ async def conversation_messages(contact_id: str, phoneNumberId: str, limit: int 
 
 @router.post("/conversations/{contact_id}/read")
 async def read_conversation(contact_id: str, phoneNumberId: str, throughMessageId: str | None = None, user: dict = Depends(require_user)):
-    await accessible_connection(user, phoneNumberId)
+    await accessible_connection(user, phoneNumberId, include_inactive=True)
     if not re.fullmatch(r"[1-9]\d{6,14}", contact_id):
         raise HTTPException(400, "Invalid customer number.")
     await mark_conversation_read(phoneNumberId, contact_id, throughMessageId)
@@ -79,7 +79,7 @@ async def stream(phoneNumberId: str, session: str | None = Cookie(None, alias=SE
     user = await session_user(session)
     if not user:
         raise HTTPException(401, "Please sign in.")
-    await accessible_connection(user, phoneNumberId)
+    await accessible_connection(user, phoneNumberId, include_inactive=True)
 
     queue = asyncio.Queue()
     subscribers.setdefault(phoneNumberId, set()).add(queue)

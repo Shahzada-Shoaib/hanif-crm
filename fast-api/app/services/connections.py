@@ -13,20 +13,21 @@ def public_connection(row: dict) -> dict:
         "webhookSubscribed": row["webhook_subscribed"],
         "updatedAt": int(row["updated_at"]),
         "companyId": row.get("company_id"),
+        "status": row.get("status", "active"),
     }
 
 
-async def list_connections(user: dict | None = None) -> list[dict]:
+async def list_connections(user: dict | None = None, include_inactive=False) -> list[dict]:
     if not user or user["role"] == "super_admin":
         return []
     allowed = await company_ids_for(user)
     rows = await get_store().rows("connections", order="display_phone.asc")
-    return [public_connection(row) for row in rows if row.get("status", "active") == "active" and row.get("company_id") in allowed]
+    return [public_connection(row) for row in rows if (include_inactive or row.get("status", "active") == "active") and row.get("company_id") in allowed]
 
 
-async def get_connection(phone_id: str, include_token=False) -> dict | None:
+async def get_connection(phone_id: str, include_token=False, include_inactive=False) -> dict | None:
     rows = await get_store().rows("connections", filters={"phone_number_id": f"eq.{phone_id}"}, limit=1)
-    if not rows or rows[0].get("status", "active") != "active":
+    if not rows or (not include_inactive and rows[0].get("status", "active") != "active"):
         return None
     connection = public_connection(rows[0])
     if include_token:
@@ -111,7 +112,7 @@ async def offboard_connection(phone_id: str, user: dict | None = None) -> list[d
 
 
 async def delete_connection(phone_id: str, user: dict | None = None) -> list[dict]:
-    saved = await get_connection(phone_id)
+    saved = await get_connection(phone_id, include_inactive=True)
     if not saved:
         raise ValueError("Connection not found.")
 

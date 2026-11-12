@@ -15,7 +15,7 @@ async def bootstrap(user: dict = Depends(require_user)):
     company_rows = await company_rows_for(user)
     return {
         "user": user,
-        "connections": await list_connections(user),
+        "connections": await list_connections(user, include_inactive=True),
         "companies": [{"id": row["id"], "name": row["name"], "createdAt": int(row["created_at"])} for row in company_rows],
         "meta": {"appId": setting("META_APP_ID"), "version": setting("META_GRAPH_VERSION", default="v26.0"), "configId": setting("META_EMBEDDED_CONFIG_ID", default="3264827733702626")},
     }
@@ -61,7 +61,7 @@ async def delete_whatsapp_connection(phone_id: str, request: Request, user: dict
     if body.get("confirmation") != "DELETE ALL DATA" or not phone_id.isdigit():
         raise HTTPException(400, "Confirm permanently deleting this WhatsApp number and its data.")
     try:
-        await accessible_connection(user, phone_id)
+        await accessible_connection(user, phone_id, include_inactive=True)
         updated = await delete_connection(phone_id, user)
     except ValueError as error:
         raise HTTPException(404, str(error)) from error

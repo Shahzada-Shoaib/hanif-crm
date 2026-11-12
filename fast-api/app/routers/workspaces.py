@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
 async def list_workspaces(user: dict = Depends(require_user)):
     require_role(user, "super_admin")
     workspaces = await get_store().rows("workspaces", order="created_at.desc")
-    users = await get_store().rows("crm_users", select="workspace_id,role,status,display_name,username,created_at")
+    users = await get_store().rows("crm_users", select="id,workspace_id,role,status,display_name,username,created_at")
     companies = await get_store().rows("companies", select="id,workspace_id,name")
     connections = await get_store().rows("connections", select="company_id,status")
     workspace_by_company = {row["id"]: row["workspace_id"] for row in companies}
@@ -26,6 +26,7 @@ async def list_workspaces(user: dict = Depends(require_user)):
         workspace_companies = [item for item in companies if item["workspace_id"] == workspace["id"]]
         accounts.append({
             "id": workspace["id"],
+            "ownerId": owner["id"],
             "workspaceName": workspace["name"],
             "displayName": owner["display_name"],
             "username": owner["username"],

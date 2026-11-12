@@ -6,11 +6,11 @@ from .message_parser import digits, parse_message, parse_message_reaction, parse
 from .messages import publish, save_message, update_message_reaction, update_message_revision, update_message_status
 
 
-async def save_account_update(entry: dict, value: dict) -> None:
+async def save_account_update(entry: dict, value: dict) -> str | None:
     info = value.get("waba_info") or {}
     waba_id = str(info.get("waba_id") or entry.get("id", ""))
     if not waba_id.isdigit():
-        return
+        return None
 
     # Meta can send the same PARTNER_ADDED payload again when a previously
     # disconnected WABA is reconnected. Its entry timestamp distinguishes the
@@ -28,8 +28,17 @@ async def save_account_update(entry: dict, value: dict) -> None:
     }
     created = await get_store().insert("account_updates", row, "ignore-duplicates")
 
-    if created and value.get("event") in ("PARTNER_ADDED", "PARTNER_APP_INSTALLED"):
+    event = value.get("event")
+    if created and event in ("PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED"):
+        await get_store().update("connections", {
+            "status": "disconnected",
+            "webhook_subscribed": False,
+            "updated_at": timestamp_ms(),
+        }, {"waba_id": f"eq.{waba_id}"})
+    if created and event in ("PARTNER_ADDED", "PARTNER_APP_INSTALLED"):
         await _create_onboarding_job(waba_id)
+        return waba_id
+    return None
 
 
 async def save_live_messages(value: dict, source: str, phone_id: str, business_phone: str) -> None:

@@ -58,7 +58,7 @@ async def cache_media(phone_id: str, media_id: str) -> Path:
         if target.is_file():
             return target
 
-        connection = await get_connection(phone_id, include_token=True)
+        connection = await get_connection(phone_id, include_token=True, include_inactive=True)
         if not connection:
             raise HTTPException(404, "Connection not found.")
 

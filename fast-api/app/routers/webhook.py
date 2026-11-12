@@ -1,11 +1,12 @@
 import json
 import hmac
 import logging
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from ..core.config import setting
 from ..core.security import valid_webhook_signature
 from ..services.webhook import ingest
+from ..services.onboarding import process_pending_onboarding
 
 router = APIRouter(tags=["webhook"])
 logger = logging.getLogger("uvicorn.error")
@@ -28,7 +29,7 @@ async def verify(
 
 @router.post("/api/whatsapp/webhook")
 @router.post("/webhook")
-async def receive(request: Request):
+async def receive(request: Request, background_tasks: BackgroundTasks):
     raw = await request.body()
     logger.info("WhatsApp webhook received: %s", raw.decode("utf-8", errors="replace"))
     if not setting("META_APP_SECRET"):
@@ -46,7 +47,9 @@ async def receive(request: Request):
         logger.info("WhatsApp webhook response: ignored (object=%s)", body.get("object"))
         return {"status": "ignored"}
     try:
-        await ingest(body)
+        onboarding_jobs = await ingest(body)
+        for waba_id in onboarding_jobs:
+            background_tasks.add_task(process_pending_onboarding, waba_id)
     except Exception:
         logger.exception("WhatsApp webhook processing failed")
         raise

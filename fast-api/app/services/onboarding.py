@@ -5,14 +5,15 @@ from ..core.config import required, setting
 from ..core.security import timestamp_ms
 from ..database import get_store
 from .connections import import_account, list_connections
-from .meta import graph
+from .history import start as start_history
+from .meta import MetaError, graph
 from .tenancy import can_access_company
 
 
 async def settings(user: dict, company_id: str | None = None) -> dict:
     filters = {"company_id": f"eq.{company_id}"} if company_id and await can_access_company(user, company_id) else {"company_id": "eq.__none__"}
     rows = await get_store().rows("hosted_onboarding", select="waba_id,status,error", filters=filters, order="updated_at.desc")
-    return {"url": _onboarding_url(), "tokenConfigured": bool(_system_token()), "jobs": [{"wabaId": row["waba_id"], "status": row["status"], "error": row.get("error")} for row in rows], "connections": await list_connections(user)}
+    return {"url": _onboarding_url(), "tokenConfigured": bool(_system_token()), "jobs": [{"wabaId": row["waba_id"], "status": row["status"], "error": row.get("error")} for row in rows], "connections": await list_connections(user, include_inactive=True)}
 
 
 async def start_onboarding(user: dict, company_id: str) -> dict:
@@ -53,8 +54,21 @@ async def reconcile(user: dict, company_id: str) -> dict:
             await _process_job(jobs[0], events, token, company_id)
             await get_store().delete("onboarding_intents", {"id": "eq.active"})
     result = await settings(user, company_id)
-    result["connections"] = await list_connections(user)
+    result["connections"] = await list_connections(user, include_inactive=True)
     return result
+
+
+async def process_pending_onboarding(waba_id: str) -> None:
+    token = _system_token()
+    intents = await get_store().rows("onboarding_intents", filters={"id": "eq.active"}, limit=1)
+    if not token or not intents:
+        return
+    intent = intents[0]
+    if int(intent["expires_at"]) <= timestamp_ms():
+        return
+    events = await get_store().rows("account_updates", select="payload,received_at", order="received_at.desc")
+    await _process_job(waba_id, events, token, intent["company_id"])
+    await get_store().delete("onboarding_intents", {"id": "eq.active"})
 
 
 def _system_token() -> str:
@@ -100,6 +114,11 @@ async def _process_job(waba_id: str, events: list[dict], system_token: str, comp
         imported = await import_account(waba_id, business_token, company_id)
         if not imported["connections"]:
             raise RuntimeError(imported["warning"] or "No phone numbers returned.")
+        for connection in imported["connections"]:
+            try:
+                await start_history(connection["phoneNumberId"])
+            except (ValueError, MetaError):
+                pass
         update = {"status": "complete", "error": None, "company_id": company_id, "updated_at": timestamp_ms()}
     except Exception as error:
         update = {"status": "failed", "error": str(error), "company_id": company_id, "updated_at": timestamp_ms()}

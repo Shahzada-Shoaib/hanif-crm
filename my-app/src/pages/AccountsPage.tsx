@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Ban, Building2, CheckCircle2, Smartphone, UserRound, UsersRound } from 'lucide-react'
+import { Ban, Building2, CheckCircle2, KeyRound, Smartphone, UserRound, UsersRound } from 'lucide-react'
 import PageHeader from '@/components/layout/PageHeader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { api } from '@/services/api'
 import type { RegisteredAccount } from '@/types'
 
 const accountColumns = {
-  gridTemplateColumns: '190px 150px 180px 180px 100px 100px',
+  gridTemplateColumns: '190px 150px 180px 180px 100px 210px',
 }
 
 export default function AccountsPage() {
@@ -35,6 +35,18 @@ export default function AccountsPage() {
     } finally { setBusyId('') }
   }
 
+  async function resetPassword(account: RegisteredAccount) {
+    const password = window.prompt(`New password for ${account.displayName}:`)
+    if (!password) return
+    setBusyId(account.id); setError('')
+    try {
+      await api(`/api/users/${account.ownerId}/password`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) })
+      window.alert('Password reset successfully.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not reset password.')
+    } finally { setBusyId('') }
+  }
+
   const activeAccounts = accounts.filter(account => account.status === 'active').length
   const connectedNumbers = accounts.reduce((sum, account) => sum + account.connections, 0)
 
@@ -51,7 +63,7 @@ export default function AccountsPage() {
     <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.03)]">
       <div className="min-w-[980px]">
         <div style={accountColumns} className="grid items-center gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-          <span>User</span><span>Workspace</span><span>Team users</span><span>Companies</span><span className="text-right">Registered</span><span className="text-right">Status</span>
+          <span>User</span><span>Workspace</span><span>Team users</span><span>Companies</span><span className="text-right">Registered</span><span className="text-right">Actions</span>
         </div>
 
         {loading ? <div className="space-y-3 p-5">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : accounts.length ? accounts.map(account => {
@@ -63,7 +75,7 @@ export default function AccountsPage() {
             <span className={`truncate text-xs ${userNames ? 'text-slate-600' : 'text-slate-400'}`} title={userNames}>{userNames || 'No users'}</span>
             <span className={`truncate text-xs ${companyNames ? 'text-slate-600' : 'text-slate-400'}`} title={companyNames}>{companyNames || 'No companies'}</span>
             <span className="text-right font-mono text-[10px] text-slate-400">{new Date(account.createdAt).toLocaleDateString()}</span>
-            <div className="text-right"><Button type="button" size="sm" variant="ghost" disabled={busyId === account.id} onClick={() => void toggleStatus(account)} className={account.status === 'active' ? 'text-red-600 hover:bg-red-50' : 'text-teal hover:bg-teal/10'}>{account.status === 'active' ? <Ban /> : <CheckCircle2 />}{account.status === 'active' ? 'Disable' : 'Enable'}</Button></div>
+            <div className="flex justify-end gap-1"><Button type="button" size="sm" variant="ghost" disabled={busyId === account.id} onClick={() => void resetPassword(account)}><KeyRound />Reset password</Button><Button type="button" size="sm" variant="ghost" disabled={busyId === account.id} onClick={() => void toggleStatus(account)} className={account.status === 'active' ? 'text-red-600 hover:bg-red-50' : 'text-teal hover:bg-teal/10'}>{account.status === 'active' ? <Ban /> : <CheckCircle2 />}{account.status === 'active' ? 'Disable' : 'Enable'}</Button></div>
           </div>
         }) : <div className="grid min-h-52 place-items-center p-8 text-center"><div><UsersRound className="mx-auto size-8 text-slate-300" /><p className="mt-3 text-sm font-semibold text-navy">No registered users yet</p><p className="mt-1 text-xs text-slate-500">New registrations will appear here.</p></div></div>}
       </div>

@@ -12,10 +12,14 @@ from .webhook_events import (
 logger = logging.getLogger("uvicorn.error")
 
 
-async def ingest(body: dict) -> None:
+async def ingest(body: dict) -> set[str]:
     """Send every Meta change to its small, dedicated handler."""
+    onboarding_jobs = set()
     for entry, change in _changes(body):
-        await _handle_change(entry, change)
+        waba_id = await _handle_change(entry, change)
+        if waba_id:
+            onboarding_jobs.add(waba_id)
+    return onboarding_jobs
 
 
 def _changes(body: dict) -> Iterator[tuple[dict, dict]]:
@@ -24,18 +28,17 @@ def _changes(body: dict) -> Iterator[tuple[dict, dict]]:
             yield entry, change
 
 
-async def _handle_change(entry: dict, change: dict) -> None:
+async def _handle_change(entry: dict, change: dict) -> str | None:
     value = change.get("value") or {}
     field = _field_name(change, value)
 
     if field == "account_update":
-        await save_account_update(entry, value)
-        return
+        return await save_account_update(entry, value)
 
     metadata = value.get("metadata") or {}
     phone_id = str(metadata.get("phone_number_id", ""))
     if not phone_id.isdigit():
-        return
+        return None
 
     business_phone = digits(metadata.get("display_phone_number"))
 
@@ -46,16 +49,17 @@ async def _handle_change(entry: dict, change: dict) -> None:
                 field,
                 phone_id,
             )
-            return
+            return None
         await save_live_messages(value, field, phone_id, business_phone)
-        return
+        return None
 
     if field == "history":
         await save_history(value, phone_id, business_phone)
-        return
+        return None
 
     if field == "smb_app_state_sync":
         await save_contacts(value, phone_id)
+    return None
 
 
 def _field_name(change: dict, value: dict) -> str:

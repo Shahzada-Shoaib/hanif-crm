@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 
 from ..core.security import require_user
-from ..services.users import create_user, list_users, set_user_companies, set_user_status
+from ..services.users import create_user, list_users, reset_user_password, set_user_companies, set_user_status
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -25,3 +25,9 @@ async def update_user(user_id: str, request: Request, user: dict = Depends(requi
 async def update_user_companies(user_id: str, request: Request, user: dict = Depends(require_user)):
     body = await request.json()
     return {"user": await set_user_companies(user, user_id, body.get("companyIds") or [])}
+
+
+@router.put("/{user_id}/password")
+async def update_user_password(user_id: str, request: Request, user: dict = Depends(require_user)):
+    await reset_user_password(user, user_id, (await request.json()).get("password"))
+    return {"ok": True}

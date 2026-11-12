@@ -36,6 +36,8 @@ def parse_message(
         return None
 
     message_type = str(raw.get("type") or "unsupported").lower()
+    if message_type == "errors":
+        return None
     return {
         "id": message_id,
         "phoneNumberId": phone_id,
@@ -136,6 +138,8 @@ def _direction(
 def _message_text(message: dict) -> str:
     message_type = str(message.get("type", "Unsupported"))
     content = message.get(message_type) or {}
+    if not isinstance(content, dict):
+        content = {}
     interactive = message.get("interactive") or {}
 
     choices = [

@@ -79,6 +79,23 @@ async def set_user_status(actor: dict, user_id: str, status: str) -> dict:
     return public_user(updated[0])
 
 
+async def reset_user_password(actor: dict, user_id: str, value) -> None:
+    if actor["role"] != "super_admin":
+        raise HTTPException(403, "Only the super admin can reset passwords.")
+
+    rows = await get_store().rows("crm_users", filters={"id": f"eq.{user_id}"}, limit=1)
+    if not rows or rows[0]["role"] == "super_admin":
+        raise HTTPException(404, "User not found.")
+
+    password = validate_password(value)
+    salt, digest = password_record(password)
+    await get_store().update("crm_users", {
+        "password_salt": salt,
+        "password_hash": digest,
+    }, {"id": f"eq.{user_id}"})
+    await get_store().delete("crm_sessions", {"user_id": f"eq.{user_id}"})
+
+
 async def set_user_companies(actor: dict, user_id: str, company_ids: list) -> dict:
     if actor["role"] != "admin":
         raise HTTPException(403, "Only workspace admins can manage access.")

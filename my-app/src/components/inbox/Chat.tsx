@@ -78,6 +78,7 @@ export default function Chat({ connection, contact, contactName, messages, loadi
   }
 
   const displayName = contactName || contact
+  const disconnected = connection.status === 'disconnected'
 
   return <div className="flex min-h-0 flex-1 overflow-hidden">
     <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
@@ -85,7 +86,7 @@ export default function Chat({ connection, contact, contactName, messages, loadi
         {onBack && <Button type="button" variant="ghost" size="icon-sm" onClick={onBack} className="md:hidden" aria-label="Back to conversations"><ArrowLeft /></Button>}
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy text-xs font-semibold text-white">{initials(displayName)}</span>
         <div className="min-w-0"><h3 className="truncate text-sm font-semibold text-navy">{displayName}</h3><p className="mt-0.5 truncate font-mono text-[10px] text-slate-400">+{contact}</p></div>
-        <div className="ml-auto flex items-center gap-2 text-[11px] text-slate-400"><span className="size-1.5 rounded-full bg-teal" /><span className="hidden sm:inline">WhatsApp conversation</span></div>
+        <div className={`ml-auto flex items-center gap-2 text-[11px] ${disconnected ? 'text-red-600' : 'text-slate-400'}`}><span className={`size-1.5 rounded-full ${disconnected ? 'bg-red-500' : 'bg-teal'}`} /><span className="hidden sm:inline">{disconnected ? 'Disconnected' : 'WhatsApp conversation'}</span></div>
       </header>
 
       <div ref={messageViewport} onScroll={event => { if (event.currentTarget.scrollTop < 120) void loadOlder() }} className="crm-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#f7f9fc] px-4 py-5 sm:px-6">
@@ -107,11 +108,11 @@ export default function Chat({ connection, contact, contactName, messages, loadi
 
       <div className="shrink-0 border-t border-slate-200 bg-white p-3.5">
         {error && <p role="alert" className="mb-2.5 text-xs font-medium text-red-600">{error}</p>}
-        <form className="flex items-center gap-2" onSubmit={send}>
+        {disconnected ? <p className="py-2 text-center text-xs font-medium text-slate-500">This WhatsApp number is disconnected. Chat history is read-only.</p> : <><form className="flex items-center gap-2" onSubmit={send}>
           <Input aria-label="Reply" value={draft} onChange={event => setDraft(event.target.value)} disabled={sending} maxLength={4096} placeholder="Write a reply…" className="h-10 flex-1 border-slate-200 bg-slate-50/70 focus-visible:bg-white" />
           <Button disabled={sending || !draft.trim()} size="icon" aria-label="Send message" className="size-10 shrink-0"><SendHorizontal /></Button>
         </form>
-        <div className="mt-2 flex justify-between px-1 text-[9px] text-slate-400"><span>Sent via WhatsApp Cloud API</span><span>{draft.length}/4096</span></div>
+        <div className="mt-2 flex justify-between px-1 text-[9px] text-slate-400"><span>Sent via WhatsApp Cloud API</span><span>{draft.length}/4096</span></div></>}
       </div>
     </section>
 
