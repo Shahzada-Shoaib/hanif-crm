@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api'
 import type { Bootstrap, Connection } from '@/types'
@@ -13,17 +15,29 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
   const [companyId, setCompanyId] = useState(data.companies[0]?.id || '')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [nameEdit, setNameEdit] = useState<{ phoneNumberId: string; name: string } | null>(null)
+  const [savingName, setSavingName] = useState(false)
   const [deleting, setDeleting] = useState('')
   const [starting, setStarting] = useState(false)
   const [checking, setChecking] = useState(false)
   const pollGeneration = useRef(0)
+  const nameSaveVersion = useRef(0)
 
   useEffect(() => {
     const generation = ++pollGeneration.current
     if (!companyId) return
-    const refresh = () => api<Settings>(`/api/whatsapp/hosted?companyId=${encodeURIComponent(companyId)}`)
-      .then(result => { if (pollGeneration.current === generation) { setSettings(result); onConnections(result.connections) } })
-      .catch(cause => { if (pollGeneration.current === generation) setError(cause instanceof Error ? cause.message : 'Could not load WhatsApp setup.') })
+    const refresh = async () => {
+      const version = nameSaveVersion.current
+      try {
+        const result = await api<Settings>(`/api/whatsapp/hosted?companyId=${encodeURIComponent(companyId)}`)
+        if (pollGeneration.current === generation && nameSaveVersion.current === version) {
+          setSettings(result)
+          onConnections(result.connections)
+        }
+      } catch (cause) {
+        if (pollGeneration.current === generation) setError(cause instanceof Error ? cause.message : 'Could not load WhatsApp setup.')
+      }
+    }
     void refresh()
     const timer = window.setInterval(refresh, 5000)
     return () => { window.clearInterval(timer); if (pollGeneration.current === generation) pollGeneration.current += 1 }
@@ -32,13 +46,16 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
   const companyConnections = (settings?.connections || data.connections).filter(item => item.companyId === companyId)
 
   async function reconcile(selectedCompanyId: string) {
+    const version = nameSaveVersion.current
     const result = await api<Settings>('/api/whatsapp/hosted', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ companyId: selectedCompanyId }),
     })
-    setSettings(result)
-    onConnections(result.connections)
+    if (nameSaveVersion.current === version) {
+      setSettings(result)
+      onConnections(result.connections)
+    }
     return result
   }
 
@@ -111,8 +128,34 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
     } finally { setStarting(false) }
   }
 
+  async function saveName() {
+    if (!nameEdit || savingName) return
+    const verifiedName = nameEdit.name.trim()
+    if (!verifiedName) return
+
+    setSavingName(true)
+    try {
+      const result = await api<{ connections: Connection[] }>(`/api/whatsapp/connections/${encodeURIComponent(nameEdit.phoneNumberId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verifiedName }),
+      })
+      // Keep an older in-flight refresh from overwriting the saved name.
+      nameSaveVersion.current += 1
+      setSettings(current => current ? { ...current, connections: result.connections } : current)
+      onConnections(result.connections)
+      setNameEdit(null)
+      toast.success('Name updated')
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Could not save this name.')
+    } finally {
+      setSavingName(false)
+    }
+  }
+
   async function deleteNumber(number: Connection) {
     if (!window.confirm(`Permanently delete ${number.displayPhone} and all of its CRM data?`)) return
+    if (nameEdit?.phoneNumberId === number.phoneNumberId) setNameEdit(null)
     setDeleting(number.phoneNumberId); setError('')
     try {
       const result = await api<{ connections: Connection[] }>(`/api/whatsapp/connections/${number.phoneNumberId}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmation: 'DELETE ALL DATA' }) })
@@ -124,7 +167,7 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
     <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
       <div><h1 className="text-base font-semibold text-navy">WhatsApp setup</h1><p className="mt-0.5 text-xs text-slate-500">Connect a number to a company.</p></div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <select aria-label="Company for WhatsApp setup" value={companyId} onChange={event => setCompanyId(event.target.value)} className="h-8 min-w-44 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-navy outline-none focus:border-trust">
+        <select aria-label="Company for WhatsApp setup" value={companyId} disabled={savingName} onChange={event => { setCompanyId(event.target.value); setNameEdit(null) }} className="h-8 min-w-44 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-navy outline-none focus:border-trust">
           <option value="">Select company</option>{data.companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
         </select>
         <Button type="button" variant="outline" disabled={!companyId || checking || starting} onClick={() => void checkConnection()}>{checking ? 'Checking...' : 'Check connection'} <RefreshCw className={checking ? 'animate-spin' : ''} /></Button>
@@ -138,7 +181,45 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
 
     <section className="mt-4 overflow-hidden rounded-md border border-slate-200 bg-white">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3"><h2 className="text-sm font-semibold text-navy">Connected numbers</h2><span className="font-mono text-[10px] text-slate-400">{companyConnections.length}</span></div>
-      {companyConnections.length ? <Table><TableHeader><TableRow className="bg-slate-50/70"><TableHead>Number</TableHead><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead className="w-12" /></TableRow></TableHeader><TableBody>{companyConnections.map(number => <TableRow key={number.phoneNumberId}><TableCell className="font-mono text-xs">{number.displayPhone}</TableCell><TableCell>{number.verifiedName}</TableCell><TableCell>{number.status === 'disconnected' ? <span className="text-red-600">Disconnected by user</span> : <span className={number.webhookSubscribed ? 'text-teal' : 'text-amber-700'}>{number.webhookSubscribed ? <><CheckCircle2 className="mr-1 inline size-3.5" />Active</> : 'Needs attention'}</span>}</TableCell><TableCell className="text-right"><Button type="button" variant="ghost" size="icon-sm" title="Delete number" aria-label={`Delete ${number.displayPhone}`} disabled={Boolean(deleting)} onClick={() => void deleteNumber(number)} className="text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 /></Button></TableCell></TableRow>)}</TableBody></Table> : <div className="px-4 py-10 text-center"><p className="text-sm text-slate-500">No connected numbers.</p></div>}
+      {companyConnections.length ? <Table>
+        <TableHeader>
+          <TableRow className="bg-slate-50/70"><TableHead>Number</TableHead><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead className="w-12" /></TableRow>
+        </TableHeader>
+        <TableBody>
+          {companyConnections.map(number => {
+            const name = number.verifiedName
+            return <TableRow key={number.phoneNumberId}>
+              <TableCell className="font-mono text-xs">{number.displayPhone}</TableCell>
+              <TableCell>
+                {nameEdit?.phoneNumberId === number.phoneNumberId ? (
+                  <form className="flex items-center gap-1" onSubmit={event => { event.preventDefault(); void saveName() }}>
+                    <Input
+                      aria-label={`Name for ${number.displayPhone}`}
+                      value={nameEdit.name}
+                      onChange={event => setNameEdit({ ...nameEdit, name: event.target.value })}
+                      onKeyDown={event => { if (event.key === 'Escape' && !savingName) setNameEdit(null) }}
+                      maxLength={80}
+                      required
+                      autoFocus
+                      readOnly={savingName}
+                      className="w-28 sm:w-44"
+                    />
+                    <Button type="submit" size="sm" disabled={savingName || !nameEdit.name.trim()}>{savingName ? 'Saving…' : 'Save'}</Button>
+                    <Button type="button" variant="ghost" size="icon-sm" title="Cancel" aria-label="Cancel name edit" disabled={savingName} onClick={() => setNameEdit(null)}><X /></Button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-1">
+                    <span className="max-w-32 truncate sm:max-w-64" title={name}>{name}</span>
+                    <Button type="button" variant="ghost" size="icon-sm" title="Edit name" aria-label={`Edit name for ${number.displayPhone}`} disabled={savingName || Boolean(deleting)} onClick={() => setNameEdit({ phoneNumberId: number.phoneNumberId, name })} className="text-slate-500 hover:text-navy"><Pencil className="size-3.5" /></Button>
+                  </div>
+                )}
+              </TableCell>
+              <TableCell>{number.status === 'disconnected' ? <span className="text-red-600">Disconnected by user</span> : <span className={number.webhookSubscribed ? 'text-teal' : 'text-amber-700'}>{number.webhookSubscribed ? <><CheckCircle2 className="mr-1 inline size-3.5" />Active</> : 'Needs attention'}</span>}</TableCell>
+              <TableCell className="text-right"><Button type="button" variant="ghost" size="icon-sm" title="Delete number" aria-label={`Delete ${number.displayPhone}`} disabled={Boolean(deleting) || savingName} onClick={() => void deleteNumber(number)} className="text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 /></Button></TableCell>
+            </TableRow>
+          })}
+        </TableBody>
+      </Table> : <div className="px-4 py-10 text-center"><p className="text-sm text-slate-500">No connected numbers.</p></div>}
     </section>
   </div>
 }

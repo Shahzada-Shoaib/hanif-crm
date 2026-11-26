@@ -195,15 +195,21 @@ function InboxHeaderControls({ config }: { config: InboxHeader }) {
 
       <DropdownMenu open={numberOpen} onOpenChange={setNumberOpen}>
         <DropdownMenuTrigger asChild>
-          <button type="button" disabled={!config.numbers.length} aria-label="Select WhatsApp number" className="group flex h-11 w-[142px] min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-left shadow-xs outline-none transition hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal/25 disabled:cursor-not-allowed disabled:opacity-55 data-[state=open]:border-teal/30 data-[state=open]:bg-teal-50/50 sm:w-[190px] lg:h-11 lg:w-[220px]">
+          <button type="button" disabled={!config.numbers.length} aria-label="Select WhatsApp number" className="group flex h-12 w-[142px] min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-left shadow-xs outline-none transition hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal/25 disabled:cursor-not-allowed disabled:opacity-55 data-[state=open]:border-teal/30 data-[state=open]:bg-teal-50/50 sm:w-[190px] lg:w-[220px]">
             <Smartphone className="size-4 shrink-0 text-teal" />
-            <span className="min-w-0 flex-1"><span className="block text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-400">WhatsApp number</span><span className="mt-0.5 block truncate text-xs font-semibold text-navy">{selectedNumber?.displayPhone || 'No numbers'}</span></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[8px] leading-3 font-semibold uppercase tracking-[0.12em] text-slate-400">WhatsApp number</span>
+              <span className="block truncate text-xs font-semibold text-navy">{selectedNumber?.displayPhone || 'No numbers'}</span>
+              {selectedNumber?.verifiedName && <span className="block truncate text-[10px] leading-3 text-slate-500">{selectedNumber.verifiedName}</span>}
+            </span>
             <ChevronDown className="size-3.5 shrink-0 text-slate-400 transition-transform group-data-[state=open]:rotate-180" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" sideOffset={6} align="start" className="w-[280px] overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-[0_18px_50px_rgb(23_43_77/0.18)]">
-          <DropdownMenuLabel className="px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">WhatsApp channels</DropdownMenuLabel>
-          {config.numbers.map(number => <DropdownMenuItem key={number.phoneNumberId} onSelect={() => config.onPhoneNumberChange(number.phoneNumberId)} className={cn('cursor-pointer gap-3 px-2.5 py-2.5', config.phoneNumberId === number.phoneNumberId && 'bg-teal-50')}><span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', config.phoneNumberId === number.phoneNumberId ? 'bg-teal text-white' : 'bg-slate-100 text-slate-500')}><Smartphone className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate font-mono text-xs font-semibold text-navy">{number.displayPhone}</span><span className={`mt-0.5 block truncate text-[10px] ${number.status === 'disconnected' ? 'text-red-600' : 'text-slate-500'}`}>{number.status === 'disconnected' ? 'Disconnected' : number.verifiedName}</span></span>{config.phoneNumberId === number.phoneNumberId && <Check className="size-4 text-teal" />}</DropdownMenuItem>)}
+        <DropdownMenuContent side="bottom" sideOffset={6} align="start" className="w-[280px] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 shadow-[0_18px_50px_rgb(23_43_77/0.18)]">
+          <DropdownMenuLabel className="px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">WhatsApp channels</DropdownMenuLabel>
+          <div className="max-h-64 overflow-y-auto p-2 pt-0">
+            {config.numbers.map(number => <DropdownMenuItem key={number.phoneNumberId} onSelect={() => config.onPhoneNumberChange(number.phoneNumberId)} className={cn('cursor-pointer gap-3 px-2.5 py-2.5', config.phoneNumberId === number.phoneNumberId && 'bg-teal-50')}><span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', config.phoneNumberId === number.phoneNumberId ? 'bg-teal text-white' : 'bg-slate-100 text-slate-500')}><Smartphone className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-navy">{number.verifiedName}</span><span className={`mt-0.5 block truncate font-mono text-[10px] ${number.status === 'disconnected' ? 'text-red-600' : 'text-slate-500'}`}>{number.displayPhone}{number.status === 'disconnected' ? ' · Disconnected' : ''}</span></span>{config.phoneNumberId === number.phoneNumberId && <Check className="size-4 text-teal" />}</DropdownMenuItem>)}
+          </div>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
