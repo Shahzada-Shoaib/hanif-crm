@@ -54,6 +54,25 @@ async def offboard(request: Request, user: dict = Depends(require_user)):
     return {"ok": True, "connections": updated}
 
 
+@router.patch("/whatsapp/connections/{phone_id}")
+async def rename_whatsapp_connection(phone_id: str, body: dict, user: dict = Depends(require_user)):
+    require_role(user, "admin")
+    verified_name = body.get("verifiedName")
+    name = verified_name.strip() if isinstance(verified_name, str) else ""
+    if not 1 <= len(name) <= 80 or "\x00" in name:
+        raise HTTPException(400, "Name must be between 1 and 80 characters.")
+
+    connection = await accessible_connection(user, phone_id, include_inactive=True)
+    rows = await get_store().update(
+        "connections",
+        {"verified_name": name},
+        {"phone_number_id": f"eq.{phone_id}", "company_id": f"eq.{connection['companyId']}"},
+    )
+    if not rows:
+        raise HTTPException(404, "WhatsApp number not found.")
+    return {"connections": await list_connections(user, include_inactive=True)}
+
+
 @router.delete("/whatsapp/connections/{phone_id}")
 async def delete_whatsapp_connection(phone_id: str, request: Request, user: dict = Depends(require_user)):
     require_role(user, "admin")

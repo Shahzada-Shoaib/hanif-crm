@@ -53,7 +53,7 @@ class PostgresStore:
             sql += f" LIMIT ${len(values)}"
         return _dicts(await self.pool.fetch(sql, *values))
 
-    async def insert(self, table, body, resolution="merge-duplicates"):
+    async def insert(self, table, body, resolution="merge-duplicates", *, preserve_on_conflict=()):
         rows = body if isinstance(body, list) else [body]
         if not rows:
             return []
@@ -87,7 +87,7 @@ class PostgresStore:
             raise RuntimeError(f"public.{table} needs a primary key.")
 
         conflict = ", ".join(_name(column) for column in primary_key)
-        update_columns = [column for column in columns if column not in primary_key]
+        update_columns = [column for column in columns if column not in primary_key and column not in preserve_on_conflict]
         if resolution == "ignore-duplicates" or not update_columns:
             action = "DO NOTHING"
         else:

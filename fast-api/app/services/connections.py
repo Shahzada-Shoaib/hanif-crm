@@ -67,13 +67,14 @@ async def import_account(waba_id: str, token: str, company_id: str | None = None
         "companyId": companies.get(phone["id"]) or company_id,
     } for phone in phones]
     if connections:
-        await store.insert("connections", [{
+        rows = await store.insert("connections", [{
             "phone_number_id": item["phoneNumberId"], "waba_id": waba_id,
             "display_phone": item["displayPhone"], "verified_name": item["verifiedName"],
             "encrypted_token": encrypt_token(token, item["phoneNumberId"]),
             "webhook_subscribed": subscribed, "updated_at": item["updatedAt"],
             "company_id": item["companyId"], "status": "active",
-        } for item in connections])
+        } for item in connections], preserve_on_conflict=("verified_name",))
+        connections = [public_connection(row) for row in rows]
     return {"connections": connections, "warning": warning or ("No numbers returned by Meta." if not connections else None)}
 
 
