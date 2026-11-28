@@ -4,9 +4,10 @@ from ..core.config import setting
 
 
 class MetaError(RuntimeError):
-    def __init__(self, message: str, code: int | None = None):
+    def __init__(self, message: str, code: int | None = None, http_status: int | None = None):
         super().__init__(message)
         self.code = code
+        self.http_status = http_status
 
 
 async def graph(path: str, token: str, method="GET", body: Any = None, form=False):
@@ -40,5 +41,5 @@ async def graph(path: str, token: str, method="GET", body: Any = None, form=Fals
             )
             message = f"Meta request failed{f' ({identifiers})' if identifiers else ''}"
             message += f": {reason}" if reason else "."
-        raise MetaError(message, code)
+        raise MetaError(message, code, response.status_code)
     return result

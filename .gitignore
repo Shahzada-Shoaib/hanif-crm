@@ -20,6 +20,7 @@ storage/
 backups/
 *.dump
 *.sql
+!fast-api/migrations/010_campaigns.sql
 *.backup
 
 # IDE/OS

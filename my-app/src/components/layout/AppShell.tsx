@@ -9,6 +9,7 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -40,6 +41,7 @@ import { Brand, BrandMark } from './Brand'
 const navigation: { to: string; label: string; description: string; icon: LucideIcon; roles?: UserRole[] }[] = [
   { to: '/accounts', label: 'Accounts', description: 'Registered workspaces', icon: LayoutDashboard, roles: ['super_admin'] },
   { to: '/inbox', label: 'Inbox', description: 'Customer conversations', icon: Inbox, roles: ['admin', 'user'] },
+  { to: '/campaigns', label: 'Campaigns', description: 'Templates and broadcasts', icon: Megaphone, roles: ['admin'] },
   { to: '/companies', label: 'Companies', description: 'Groups and assignments', icon: Building2, roles: ['admin'] },
   { to: '/team', label: 'Team', description: 'Users and access', icon: UsersRound, roles: ['admin'] },
   { to: '/onboard-whatsapp', label: 'WhatsApp setup', description: 'Channels and webhooks', icon: PlugZap, roles: ['admin'] },

@@ -1,17 +1,25 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import FRONTEND_ORIGINS
 from app.database import connect, disconnect
-from app.routers import auth, companies, history, media, messages, onboarding, users, webhook, workspace, workspaces
+from app.routers import auth, campaigns, companies, history, media, messages, onboarding, users, webhook, workspace, workspaces
+from app.services.campaigns import run_worker
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await connect()
-    yield
-    await disconnect()
+    worker = asyncio.create_task(run_worker())
+    try:
+        yield
+    finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
+        await disconnect()
 
 
 app = FastAPI(
@@ -35,6 +43,7 @@ app.include_router(users.router)
 app.include_router(workspace.router)
 app.include_router(workspaces.router)
 app.include_router(messages.router)
+app.include_router(campaigns.router)
 app.include_router(media.router)
 app.include_router(history.router)
 app.include_router(onboarding.router)

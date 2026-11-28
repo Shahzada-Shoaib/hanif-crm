@@ -31,7 +31,7 @@ async def verify(
 @router.post("/webhook")
 async def receive(request: Request, background_tasks: BackgroundTasks):
     raw = await request.body()
-    logger.info("WhatsApp webhook received: %s", raw.decode("utf-8", errors="replace"))
+    logger.info("WhatsApp webhook received (%s bytes)", len(raw))
     if not setting("META_APP_SECRET"):
         logger.error("WhatsApp webhook rejected: META_APP_SECRET is not configured")
         raise HTTPException(503, "Webhook signing is not configured.")

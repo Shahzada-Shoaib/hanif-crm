@@ -9,6 +9,7 @@ import type { Bootstrap, Connection, CurrentUser } from './types'
 
 const CompaniesPage = lazy(() => import('./pages/CompaniesPage'))
 const AccountsPage = lazy(() => import('./pages/AccountsPage'))
+const CampaignsPage = lazy(() => import('./pages/CampaignsPage'))
 const InboxPage = lazy(() => import('./pages/InboxPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const OnboardPage = lazy(() => import('./pages/OnboardPage'))
@@ -108,6 +109,9 @@ export default function App() {
         <Route path="/register" element={authenticated ? <Navigate to="/inbox" replace /> : <RegisterPage onRegister={user => { setCurrentUser(user); setAuthenticated(true) }} />} />
         <Route path="/accounts" element={!authenticated ? <Navigate to="/login" replace /> : currentUser?.role === 'super_admin' ? <AccountsPage /> : <Navigate to="/inbox" replace />} />
         <Route path="/inbox" element={currentUser?.role === 'super_admin' ? <Navigate to="/accounts" replace /> : workspace} />
+        <Route path="/campaigns" element={!authenticated ? <Navigate to="/login" replace /> : currentUser?.role === 'super_admin'
+          ? <Navigate to="/accounts" replace /> : currentUser?.role !== 'admin'
+            ? <Navigate to="/inbox" replace /> : data ? <CampaignsPage data={data} /> : <WorkspaceState error={error} />} />
         <Route path="/onboard-whatsapp" element={currentUser?.role === 'admin' ? onboarding : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
         <Route path="/companies" element={currentUser?.role === 'admin' ? companies : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
         <Route path="/team" element={team} />

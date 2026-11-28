@@ -28,6 +28,9 @@ REQUIRED_TABLES = {
     "messages",
     "onboarding_intents",
     "user_company_access",
+    "whatsapp_campaigns",
+    "whatsapp_campaign_opt_outs",
+    "whatsapp_campaign_recipients",
     "workspaces",
 }
 

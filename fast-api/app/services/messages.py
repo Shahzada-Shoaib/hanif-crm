@@ -49,13 +49,15 @@ async def save_message(message: dict, notify=False, source="live") -> None:
 
 
 async def update_message_status(phone_id: str, message_id: str, status: str, error: str | None = None) -> None:
-    await get_store().update("messages", {
+    updated = await get_store().update("messages", {
         "delivery_status": status,
         "error": error,
     }, {
         "phone_number_id": f"eq.{phone_id}",
         "id": f"eq.{message_id}",
     })
+    if not updated:
+        return
     await publish(phone_id, "message_status", {
         "id": message_id,
         "status": status,

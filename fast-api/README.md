@@ -23,6 +23,14 @@ Meta webhook URL: `https://YOUR-PUBLIC-API/api/whatsapp/webhook` (the shorter `/
 
 The API includes tenant-scoped user sessions, companies, connections, inbox messages, sending, SSE updates, hosted-onboarding status, coexistence history requests, signed webhook ingestion, and encrypted Meta tokens.
 
+## WhatsApp campaigns
+
+Apply `migrations/010_campaigns.sql` before deploying this version. The backend processes the PostgreSQL campaign queue automatically. Use a connected WhatsApp account with `whatsapp_business_management` and `whatsapp_business_messaging` permissions and keep the `messages` webhook subscribed for delivery reports.
+
+Campaigns is available to workspace admins. The Templates tab loads Meta's current status for the sender's WhatsApp account. It supports creating and editing text-body templates, starting from CRM examples, and adding compatible Meta utility library templates. Meta's `hello_world` sample appears when the connected account provides it. Text-based approved templates are available for spreadsheet sends. Templates that require media, authentication, or unsupported interactive components are shown with a limitation.
+
+Use `.xlsx` or UTF-8 `.csv` with headers on the first row, phone numbers with country codes, and a column recording WhatsApp consent as `Yes`. The preview shows personalized samples and skipped rows before you confirm the send. Inbound STOP, UNSUBSCRIBE, and OPT OUT replies suppress future campaigns for that company. Admins can also record an opt-out from the Broadcasts tab. If a send could not be confirmed, check delivery before sending to that recipient again.
+
 ## Local WhatsApp media storage
 
 Incoming images, videos, audio, stickers, and documents are downloaded in the background when their webhook is received. By default they are stored under `fast-api/storage/media/<phone-number-id>/<media-id>`. The authenticated media endpoint serves the local copy and downloads it from Meta on demand if the background download has not completed yet.
