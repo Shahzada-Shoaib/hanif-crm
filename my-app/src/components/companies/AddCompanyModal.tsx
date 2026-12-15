@@ -36,7 +36,7 @@ export default function AddCompanyModal({ open, onClose, onAdded }: Props) {
   return <Dialog open={open} onOpenChange={next => { if (!next) onClose() }}>
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
-        <span className="mb-2 grid size-10 place-items-center rounded-lg bg-blue-50 text-trust"><Building2 className="size-5" /></span>
+        <span className="mb-2 grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground"><Building2 className="size-5" /></span>
         <DialogTitle>Add a company</DialogTitle>
         <DialogDescription>Create an ownership group for connected WhatsApp numbers.</DialogDescription>
       </DialogHeader>

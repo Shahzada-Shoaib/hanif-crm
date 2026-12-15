@@ -25,7 +25,7 @@ export default function CompanyAssignmentBoard({ companies, connections, onAssig
     <div>
       {companies.map(company => {
         const numbers = connections.filter(number => number.companyId === company.id)
-        return <section key={company.id} onDragOver={event => { event.preventDefault(); setOver(company.id) }} onDragLeave={() => setOver(null)} onDrop={() => drop(company.id)} className={cn('grid min-h-28 gap-3 border-b border-slate-100 px-4 py-4 transition-colors last:border-b-0 md:grid-cols-[220px_1fr]', over === company.id && 'bg-blue-50/70')}>
+        return <section key={company.id} onDragOver={event => { event.preventDefault(); setOver(company.id) }} onDragLeave={() => setOver(null)} onDrop={() => drop(company.id)} className={cn('grid min-h-28 gap-3 border-b border-slate-100 px-4 py-4 transition-colors last:border-b-0 md:grid-cols-[220px_1fr]', over === company.id && 'bg-accent')}>
           <RowHeading title={company.name} description={`${numbers.length} assigned number${numbers.length === 1 ? '' : 's'}`} count={numbers.length} initials={initials(company.name)} />
           <NumberArea empty="Drop numbers here to assign them." active={over === company.id}>{numbers.map(number => <NumberChip key={number.phoneNumberId} number={number} companies={companies} onDrag={setDragging} onAssign={onAssign} />)}</NumberArea>
         </section>
@@ -48,7 +48,7 @@ function NumberArea({ children, empty, active }: { children: ReactNode; empty: s
 }
 
 function NumberChip({ number, companies, onDrag, onAssign }: { number: Connection; companies: Company[]; onDrag: (id: string) => void; onAssign: Props['onAssign'] }) {
-  return <div draggable onDragStart={event => { event.dataTransfer.effectAllowed = 'move'; onDrag(number.phoneNumberId) }} onDragEnd={() => onDrag('')} className="group inline-flex max-w-full cursor-grab items-center rounded-md border border-slate-200 bg-white shadow-[0_1px_1px_rgb(15_23_42/0.03)] transition hover:border-blue-300 hover:shadow-sm active:cursor-grabbing">
+  return <div draggable onDragStart={event => { event.dataTransfer.effectAllowed = 'move'; onDrag(number.phoneNumberId) }} onDragEnd={() => onDrag('')} className="group inline-flex max-w-full cursor-grab items-center rounded-md border border-slate-200 bg-white shadow-[0_1px_1px_rgb(15_23_42/0.03)] transition hover:border-primary/40 hover:shadow-sm active:cursor-grabbing">
     <span className="grid h-8 w-7 place-items-center border-r border-slate-100 text-slate-300 group-hover:text-slate-500"><GripVertical className="size-3.5" /></span>
     <span className={cn('ml-2 size-1.5 shrink-0 rounded-full', number.webhookSubscribed ? 'bg-teal' : 'bg-amber-500')} />
     <span className="max-w-36 truncate px-2 py-1.5 font-mono text-[11px] font-medium text-navy">{number.displayPhone}</span>

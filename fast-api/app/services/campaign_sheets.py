@@ -11,7 +11,6 @@ from openpyxl.utils.exceptions import InvalidFileException
 from .campaign_templates import personalize, variable_id
 
 MAX_UPLOAD = 2 * 1024 * 1024
-MAX_ROWS = 2000
 MAX_COLUMNS = 100
 PHONE_PATTERN = re.compile(r"[1-9][0-9]{6,14}")
 
@@ -46,8 +45,8 @@ def _collect(source) -> tuple[list[str], list[tuple[int, list]]]:
     rows = []
     headers = []
     for index, row in enumerate(source, 1):
-        if index > MAX_ROWS + 1 or len(row) > MAX_COLUMNS:
-            raise ValueError(f"Use at most {MAX_ROWS} data rows and {MAX_COLUMNS} columns.")
+        if len(row) > MAX_COLUMNS:
+            raise ValueError(f"Use a maximum of {MAX_COLUMNS} columns.")
         if index == 1:
             headers = [_cell_text(value) for value in row]
         elif any(value is not None and str(value).strip() for value in row):
@@ -69,7 +68,7 @@ def _cell_text(value) -> str:
     return str(value).strip()
 
 
-def prepare_rows(headers, rows, parts, mapping, opt_outs) -> tuple[list, list]:
+def prepare_rows(headers, rows, parts, mapping, opt_outs, seen_phones=None) -> tuple[list, list]:
     variables = [variable_id(part, key) for part in parts for key in part["keys"]]
     required = ["phone", "opt_in", *variables]
     if not isinstance(mapping, dict) or any(
@@ -80,7 +79,8 @@ def prepare_rows(headers, rows, parts, mapping, opt_outs) -> tuple[list, list]:
     if mapping["phone"] == mapping["opt_in"]:
         raise ValueError("Use separate columns for phone and opt-in.")
 
-    recipients, problems, seen = [], [], set()
+    recipients, problems = [], []
+    seen = seen_phones if seen_phones is not None else set()
     for number, row in rows:
         cells = {key: _cell_text(row[mapping[key]]) if mapping[key] < len(row) else "" for key in required}
         phone = re.sub(r"[\s().-]", "", cells["phone"]).removeprefix("+")

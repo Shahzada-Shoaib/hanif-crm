@@ -15,6 +15,7 @@ RUN python -m pip install --upgrade pip && \
 COPY app ./app
 COPY migrations ./migrations
 COPY main.py ./main.py
+COPY worker.py ./worker.py
 
 RUN mkdir -p /data/media && chown -R app:app /app /data/media
 

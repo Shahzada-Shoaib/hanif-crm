@@ -62,10 +62,11 @@ type InboxHeader = {
 }
 
 export default function AppShell({ children, user, onLogout, inboxHeader }: { children: ReactNode; user?: CurrentUser | null; onLogout?: () => void; inboxHeader?: InboxHeader }) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [sidebarCollapsed, setCollapsed] = useState<boolean>()
   const [mobileOpen, setMobileOpen] = useState(false)
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const collapsed = sidebarCollapsed ?? pathname === '/inbox'
 
   async function signOut() {
     try {
@@ -105,35 +106,34 @@ export default function AppShell({ children, user, onLogout, inboxHeader }: { ch
 
   return <div className="min-h-screen bg-background lg:flex">
     <aside className={cn('sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex', collapsed ? 'w-[76px]' : 'w-[248px]')}>
-      <div className={cn('flex h-20 items-center border-b border-sidebar-border px-4', collapsed ? 'justify-center' : 'justify-between')}>
-        {collapsed ? <BrandMark /> : <Brand dark />}
-        {!collapsed && <Button variant="ghost" size="icon-sm" onClick={() => setCollapsed(true)} className="text-blue-100/55 hover:bg-sidebar-accent hover:text-white" aria-label="Collapse navigation"><PanelLeftClose /></Button>}
+      <div className={cn('flex h-16 shrink-0 items-center border-b border-sidebar-border px-4', collapsed ? 'justify-center' : 'justify-between')}>
+        {collapsed ? <BrandMark /> : <Brand />}
+        {!collapsed && <Button variant="ghost" size="icon-sm" onClick={() => setCollapsed(true)} className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" aria-label="Collapse navigation"><PanelLeftClose /></Button>}
       </div>
 
-      {collapsed && <div className="flex justify-center px-3 pt-4">
-        <Button variant="ghost" size="icon" onClick={() => setCollapsed(false)} className="text-blue-100/60 hover:bg-sidebar-accent hover:text-white" aria-label="Expand navigation"><PanelLeftOpen /></Button>
-      </div>}
-
-      <nav className="flex-1 space-y-1 px-3 py-5" aria-label="Workspace navigation">
-        {!collapsed && <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-200/45">Workspace</p>}
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Workspace navigation">
+        {!collapsed && <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/80">Workspace</p>}
         {allowedNavigation.map(item => <WorkspaceNavItem key={item.to} {...item} active={pathname === item.to} collapsed={collapsed} />)}
       </nav>
 
-      <div className="border-t border-sidebar-border p-3">
+      <div className="shrink-0 space-y-2 border-t border-sidebar-border p-3">
+        {collapsed && <div className="flex justify-center">
+          <Button variant="ghost" size="icon" onClick={() => setCollapsed(false)} className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" aria-label="Expand navigation"><PanelLeftOpen /></Button>
+        </div>}
         <UserMenu collapsed={collapsed} user={user} onSignOut={signOut} />
       </div>
     </aside>
 
     <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-      <header className="sticky top-0 z-30 flex h-16 items-center border-b border-slate-200/90 bg-white/95 px-3 backdrop-blur sm:px-5 lg:px-7">
+      <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-card/95 px-3 backdrop-blur sm:px-5 lg:px-7">
         <div className="flex items-center gap-3 lg:hidden">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild><Button variant="outline" size="icon" aria-label="Open navigation"><Menu /></Button></SheetTrigger>
-            <SheetContent side="left" className="w-[290px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground">
+            <SheetContent side="left" aria-describedby={undefined} className="w-[290px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&_[data-slot=sheet-close]]:hover:bg-sidebar-accent [&_[data-slot=sheet-close]]:hover:text-sidebar-accent-foreground">
               <SheetTitle className="sr-only">Workspace navigation</SheetTitle>
-              <div className="flex h-20 items-center border-b border-sidebar-border px-5"><Brand dark /></div>
+              <div className="flex h-20 items-center border-b border-sidebar-border px-5"><Brand /></div>
               <nav className="space-y-1 px-3 py-5">
-                <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-200/45">Workspace</p>
+                <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/80">Workspace</p>
                 {allowedNavigation.map(item => <WorkspaceNavItem key={item.to} {...item} active={pathname === item.to} collapsed={false} onNavigate={() => setMobileOpen(false)} />)}
               </nav>
               <div className="absolute inset-x-3 bottom-4"><UserMenu collapsed={false} user={user} onSignOut={signOut} /></div>
@@ -142,15 +142,15 @@ export default function AppShell({ children, user, onLogout, inboxHeader }: { ch
           {pathname !== '/inbox' && <Brand compact />}
         </div>
         <div className={cn('hidden min-w-0 items-center gap-2 lg:flex', pathname === '/inbox' && 'lg:hidden')}>
-          <span className="text-xs font-medium text-slate-400">Hanif CRM</span><span className="text-slate-300">/</span><span className="truncate text-xs font-semibold text-navy">{current?.label || 'Workspace'}</span>
+          <span className="text-xs font-medium text-muted-foreground">Hanif CRM</span><span className="text-muted-foreground">/</span><span className="truncate text-xs font-semibold text-foreground">{current?.label || 'Workspace'}</span>
         </div>
         {pathname === '/inbox' && inboxHeader && <InboxHeaderControls config={inboxHeader} />}
-        <div className="ml-auto flex min-w-0 items-center gap-2">
+        <div className={cn('ml-auto flex min-w-0 items-center gap-2', pathname === '/inbox' && 'max-sm:hidden')}>
           {pathname !== '/inbox' && <Button variant="ghost" size="sm" className="hidden text-slate-500 sm:inline-flex"><CircleHelp /> Help</Button>}
-          {pathname !== '/inbox' && <span className="hidden h-5 w-px bg-slate-200 sm:block" />}
-          <div className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-1.5 py-1 shadow-xs sm:pr-2.5">
-            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-navy text-[9px] font-semibold text-white">{profileInitials(user)}</span>
-            <span className="hidden min-w-0 sm:block"><span className="block max-w-28 truncate text-[11px] font-semibold leading-4 text-navy">{user?.displayName || 'CRM user'}</span><span className="block text-[8px] leading-3 text-slate-400">{profileRole(user)}</span></span>
+          {pathname !== '/inbox' && <span className="hidden h-5 w-px bg-border sm:block" />}
+          <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-1.5 py-1 shadow-xs sm:pr-2.5">
+            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary text-[9px] font-semibold text-primary-foreground">{profileInitials(user)}</span>
+            <span className="hidden min-w-0 sm:block"><span className="block max-w-28 truncate text-[11px] font-semibold leading-4 text-foreground">{user?.displayName || 'CRM user'}</span><span className="block text-[8px] leading-3 text-muted-foreground">{profileRole(user)}</span></span>
           </div>
         </div>
       </header>
@@ -175,10 +175,10 @@ function InboxHeaderControls({ config }: { config: InboxHeader }) {
     <div className="ml-2 flex min-w-0 items-center gap-2 lg:ml-0 lg:gap-4">
       <DropdownMenu open={companyOpen} onOpenChange={open => { setCompanyOpen(open); if (open) requestAnimationFrame(() => searchRef.current?.focus()); else setQuery('') }}>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label="Select company" className="group flex h-11 w-[130px] min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-2.5 text-left outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-trust/30 data-[state=open]:bg-blue-50 data-[state=open]:shadow-inner sm:w-[190px] lg:h-14 lg:w-[232px] lg:rounded-none lg:bg-slate-50/80 lg:px-4">
-            <Building2 className="size-4 shrink-0 text-trust lg:size-5" />
+          <button type="button" aria-label="Select company" className="group flex h-11 w-[130px] min-w-0 items-center gap-2 rounded-lg bg-card px-2.5 text-left outline-none transition hover:bg-secondary focus-visible:ring-2 focus-visible:ring-trust/30 data-[state=open]:bg-accent data-[state=open]:shadow-inner sm:w-[190px] lg:h-14 lg:w-[232px] lg:rounded-none lg:bg-card/80 lg:px-4">
+            <Building2 className="hidden size-4 shrink-0 text-trust sm:block lg:size-5" />
             <span className="min-w-0 flex-1"><span className="block text-[8px] font-semibold uppercase tracking-[0.14em] text-slate-400 lg:text-[9px]">Company</span><span className="mt-0.5 block truncate text-xs font-semibold text-navy lg:text-sm">{companyLabel}</span></span>
-            <ChevronDown className="size-3.5 shrink-0 text-navy transition-transform group-data-[state=open]:rotate-180" />
+            <ChevronDown className="hidden size-3.5 shrink-0 text-navy transition-transform group-data-[state=open]:rotate-180 min-[360px]:block" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="bottom" sideOffset={0} align="start" className="w-[292px] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 shadow-[0_18px_50px_rgb(23_43_77/0.18)]">
@@ -192,15 +192,15 @@ function InboxHeaderControls({ config }: { config: InboxHeader }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <span className="hidden h-7 w-px bg-slate-200 lg:block" />
+      <span className="hidden h-7 w-px bg-border lg:block" />
       <span className="hidden text-sm font-semibold text-navy lg:block">Inbox</span>
 
       <DropdownMenu open={numberOpen} onOpenChange={setNumberOpen}>
         <DropdownMenuTrigger asChild>
-          <button type="button" disabled={!config.numbers.length} aria-label="Select WhatsApp number" className="group flex h-12 w-[142px] min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-left shadow-xs outline-none transition hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal/25 disabled:cursor-not-allowed disabled:opacity-55 data-[state=open]:border-teal/30 data-[state=open]:bg-teal-50/50 sm:w-[190px] lg:w-[220px]">
-            <Smartphone className="size-4 shrink-0 text-teal" />
+          <button type="button" disabled={!config.numbers.length} aria-label="Select WhatsApp number" className="group flex h-12 w-[142px] min-w-0 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-left shadow-xs outline-none transition hover:border-input hover:bg-muted focus-visible:ring-2 focus-visible:ring-teal/25 disabled:cursor-not-allowed disabled:opacity-55 data-[state=open]:border-teal/30 data-[state=open]:bg-accent sm:w-[190px] lg:w-[220px]">
+            <Smartphone className="hidden size-4 shrink-0 text-teal sm:block" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[8px] leading-3 font-semibold uppercase tracking-[0.12em] text-slate-400">WhatsApp number</span>
+              <span className="block truncate text-[8px] leading-3 font-semibold uppercase tracking-[0.12em] text-muted-foreground"><span className="sm:hidden">Channel</span><span className="hidden sm:inline">WhatsApp number</span></span>
               <span className="block truncate text-xs font-semibold text-navy">{selectedNumber?.displayPhone || 'No numbers'}</span>
               {selectedNumber?.verifiedName && <span className="block truncate text-[10px] leading-3 text-slate-500">{selectedNumber.verifiedName}</span>}
             </span>
@@ -220,14 +220,14 @@ function InboxHeaderControls({ config }: { config: InboxHeader }) {
 }
 
 function CompanyMenuItem({ name, detail, selected, onSelect }: { name: string; detail: string; selected: boolean; onSelect: () => void }) {
-  return <DropdownMenuItem onSelect={onSelect} className={cn('cursor-pointer gap-3 px-3 py-2.5', selected && 'bg-blue-50')}><Building2 className={cn('size-4 shrink-0', selected ? 'text-trust' : 'text-slate-400')} /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-navy">{name}</span><span className="mt-0.5 block truncate text-[10px] text-slate-500">{detail}</span></span>{selected && <Check className="size-4 shrink-0 text-trust" />}</DropdownMenuItem>
+  return <DropdownMenuItem onSelect={onSelect} className={cn('cursor-pointer gap-3 px-3 py-2.5', selected && 'bg-accent')}><Building2 className={cn('size-4 shrink-0', selected ? 'text-trust' : 'text-slate-400')} /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-navy">{name}</span><span className="mt-0.5 block truncate text-[10px] text-slate-500">{detail}</span></span>{selected && <Check className="size-4 shrink-0 text-trust" />}</DropdownMenuItem>
 }
 
 function WorkspaceNavItem({ to, label, description, icon: Icon, active, collapsed, onNavigate }: { to: string; label: string; description: string; icon: LucideIcon; active: boolean; collapsed: boolean; onNavigate?: () => void }) {
-  const link = <Link to={to} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={cn('group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring', active ? 'bg-white text-navy shadow-sm' : 'text-blue-100/65 hover:bg-sidebar-accent hover:text-white', collapsed && 'justify-center px-0')}>
-    {active && !collapsed && <span className="absolute -left-3 h-5 w-0.5 rounded-r bg-blue-400" />}
-    <Icon className={cn('size-[18px] shrink-0', active ? 'text-trust' : 'text-blue-200/55 group-hover:text-blue-100')} />
-    {!collapsed && <span className="min-w-0"><span className="block font-semibold leading-4">{label}</span><span className={cn('mt-0.5 block truncate text-[10px] font-normal', active ? 'text-slate-500' : 'text-blue-100/40')}>{description}</span></span>}
+  const link = <Link to={to} onClick={onNavigate} aria-label={collapsed ? label : undefined} aria-current={active ? 'page' : undefined} className={cn('group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring', active ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground', collapsed && 'justify-center px-0')}>
+    {active && !collapsed && <span className="absolute left-0 h-5 w-0.5 rounded-r bg-sidebar-ring" />}
+    <Icon className={cn('size-[18px] shrink-0', active ? 'text-trust' : 'text-sidebar-foreground/80 group-hover:text-sidebar-accent-foreground')} />
+    {!collapsed && <span className="min-w-0"><span className="block font-semibold leading-4">{label}</span><span className={cn('mt-0.5 block truncate text-[10px] font-normal', active ? 'text-sidebar-primary-foreground/80' : 'text-sidebar-foreground/80')}>{description}</span></span>}
   </Link>
 
   if (!collapsed) return link
@@ -239,9 +239,9 @@ function UserMenu({ collapsed, user, onSignOut }: { collapsed: boolean; user?: C
   const roleLabel = profileRole(user)
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <button type="button" className={cn('flex w-full items-center gap-3 rounded-lg p-2 text-left text-blue-100/70 outline-none transition hover:bg-sidebar-accent hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring', collapsed && 'justify-center')}>
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-blue-400/15 text-xs font-semibold text-blue-100">{initials}</span>
-        {!collapsed && <><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-white">{user?.displayName || 'CRM user'}</span><span className="mt-0.5 block text-[10px] text-blue-100/40">{roleLabel}</span></span><ChevronsUpDown className="size-3.5 text-blue-100/40" /></>}
+      <button type="button" aria-label={collapsed ? 'Account menu' : undefined} className={cn('flex w-full items-center gap-3 rounded-lg p-2 text-left text-sidebar-foreground outline-none transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring', collapsed && 'justify-center')}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-sidebar-ring/20 text-xs font-semibold text-sidebar-foreground">{initials}</span>
+        {!collapsed && <><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-sidebar-accent-foreground">{user?.displayName || 'CRM user'}</span><span className="mt-0.5 block text-[10px] text-sidebar-foreground/80">{roleLabel}</span></span><ChevronsUpDown className="size-3.5 text-sidebar-foreground/80" /></>}
       </button>
     </DropdownMenuTrigger>
     <DropdownMenuContent side={collapsed ? 'right' : 'top'} align="start" className="w-56">

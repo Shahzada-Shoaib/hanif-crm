@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils'
+
 const iconClass = 'h-4 w-4 fill-none stroke-current stroke-[1.8]'
 
 export function InboxIcon() {
@@ -7,8 +9,8 @@ export function InboxIcon() {
   </svg>
 }
 
-export function WhatsAppIcon() {
-  return <svg viewBox="0 0 24 24" className={iconClass} aria-hidden="true">
+export function WhatsAppIcon({ className }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" className={cn(iconClass, className)} aria-hidden="true">
     <path d="M12 21a9 9 0 1 0-7.4-3.9L3 21l4-1.5A9 9 0 0 0 12 21Z" />
     <path d="M9 8.5c.5 2.8 2 4.3 4.8 5.2l1.2-1.1 2 .9c-.3 1.6-1.3 2.5-2.9 2.5-3.5 0-6.1-2.6-6.1-6.1 0-1.5.8-2.4 2.2-2.8L11 9l-1.1 1.1" />
   </svg>

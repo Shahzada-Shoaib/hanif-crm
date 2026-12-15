@@ -123,5 +123,5 @@ async def stream_media(phone_id: str, media_id: str, range_header: str | None) -
         media_type=mime_type,
         filename=filename,
         content_disposition_type="inline",
-        headers={"Cache-Control": "private, max-age=300"},
+        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
     )

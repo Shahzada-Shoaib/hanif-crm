@@ -1,6 +1,8 @@
+import asyncio
 import unittest
 from unittest.mock import AsyncMock, patch
 
+from app.services.messages import subscribers
 from app.services.webhook import _handle_change
 
 
@@ -56,6 +58,28 @@ class UnknownConnectionWebhookTests(unittest.IsolatedAsyncioTestCase):
             "422021474338984",
             "923205443584",
         )
+
+
+class TemplateStatusWebhookTests(unittest.IsolatedAsyncioTestCase):
+    async def test_notifies_all_senders_on_the_event_waba_without_phone_metadata(self):
+        first, second, other = asyncio.Queue(), asyncio.Queue(), asyncio.Queue()
+        store = AsyncMock()
+        store.rows.return_value = [{"phone_number_id": "101"}, {"phone_number_id": "102"}]
+        change = {
+            "field": "message_template_status_update",
+            "value": {"event": "APPROVED", "message_template_id": 789},
+        }
+        with patch("app.services.webhook_events.get_store", return_value=store), patch.dict(
+            subscribers, {"101": {first}, "102": {second}, "999": {other}}, clear=True,
+        ):
+            self.assertIsNone(await _handle_change({"id": "123"}, change))
+
+        store.rows.assert_awaited_once_with(
+            "connections", select="phone_number_id", filters={"waba_id": "eq.123", "status": "eq.active"},
+        )
+        self.assertEqual(first.get_nowait(), ("template_status_update", {}))
+        self.assertEqual(second.get_nowait(), ("template_status_update", {}))
+        self.assertTrue(other.empty())
 
 
 if __name__ == "__main__":

@@ -5,7 +5,9 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { api } from '@/services/api'
 import type { Connection } from '@/types'
-import { campaignApi, errorText, fieldClass, jsonRequest, panelClass, statusLabel, type LibraryTemplate, type MetaTemplate } from './shared'
+import { ButtonFields, HeaderFields, TemplatePreview } from './TemplateDesign'
+import { campaignApi, errorText, fieldClass, jsonRequest, mediaFormat, panelClass, statusLabel, type LibraryTemplate,
+  type MetaTemplate, type TemplateDesign } from './shared'
 
 const starters = [
   {
@@ -51,7 +53,7 @@ export default function Templates({ sender, templates, loading, onChange, onUse 
           <span>Template</span><span>Status</span>
         </div>
         {filtered.map(template => <button key={template.id} type="button" aria-pressed={selected?.id === template.id}
-          className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-trust ${selected?.id === template.id ? 'bg-blue-50/75' : 'hover:bg-slate-50'}`}
+          className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-trust ${selected?.id === template.id ? 'bg-accent' : 'hover:bg-slate-50'}`}
           onClick={() => setSelectedId(template.id)}>
           <span className="min-w-0">
             <span className="block break-all text-sm font-semibold text-navy">{template.name}</span>
@@ -70,9 +72,8 @@ export default function Templates({ sender, templates, loading, onChange, onUse 
           <h2 className="min-w-0 break-all text-sm font-semibold text-navy">{selected.name}</h2>
           <TemplateStatus status={selected.status} />
         </div>
-        <p className="whitespace-pre-wrap break-words rounded-md bg-slate-50 p-3 text-sm leading-6 text-slate-700">
-          {selected.body || 'No text preview available.'}
-        </p>
+        <TemplatePreview body={selected.body} headerFormat={selected.headerFormat} headerText={selected.headerText}
+          footer={selected.footer} buttons={selected.buttons} />
         {selected.rejectedReason && <p className="break-words text-xs text-red-700">{statusLabel(selected.rejectedReason)}</p>}
         {selected.issue && <p className="text-xs text-slate-500">{selected.issue}</p>}
         {selected.name === 'hello_world' && <p className="text-xs text-slate-500">Use Meta’s sample with an eligible test recipient.</p>}
@@ -115,25 +116,52 @@ function TemplateEditor({ editor, sender, onClose, onSaved }: {
   const [language, setLanguage] = useState(template?.language || library?.language || 'en_US')
   const [category, setCategory] = useState(template?.category || 'UTILITY')
   const [body, setBody] = useState(template?.body || library?.body || '')
+  const [design, setDesign] = useState<TemplateDesign>(() => ({
+    headerFormat: template?.headerFormat === 'TEXT' ? 'TEXT' : mediaFormat(template?.headerFormat) ?? 'NONE',
+    headerText: template?.headerText || '', footer: template?.footer || '', buttons: template?.buttons ?? [],
+  }))
+  const [file, setFile] = useState<File | null>(null)
   const [examples, setExamples] = useState<Record<string, string>>(
     () => Object.fromEntries((template?.examples || []).map((value, index) => [String(index + 1), value])),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const variables = [...new Set(Array.from(body.matchAll(/\{\{(\d+)\}\}/g), match => match[1]))]
+  const bodyParts = body.split(/\{\{\d+\}\}/g)
+  const hasText = /[\p{L}\p{N}]/u
+  const bodyError = !fixed && variables.length > 0
+    && (!hasText.test(bodyParts[0]) || !hasText.test(bodyParts.at(-1) ?? ''))
+    ? 'Add text before the first variable and after the last variable.'
+    : ''
   const sample = body.replace(/\{\{(\d+)\}\}/g, (value, key: string) => examples[key] || value)
+  const needsMedia = Boolean(mediaFormat(design.headerFormat))
+
+  function updateDesign(values: Partial<TemplateDesign>) {
+    setDesign(current => ({ ...current, ...values }))
+    setError('')
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (bodyError || (needsMedia && !file)) return
     setBusy(true)
     setError('')
     try {
-      const result = await api<{ id?: string; status?: string; template?: MetaTemplate }>(
-        `${campaignApi}/templates${editing ? `/${template?.id}` : ''}`, jsonRequest(editing ? 'PATCH' : 'POST', {
-          phoneNumberId: sender.phoneNumberId, name, language, category, body: fixed ? '' : body,
-          examples: fixed ? [] : variables.map(key => examples[key] ?? ''), libraryName: library?.name,
-        }),
-      )
+      const method = editing ? 'PATCH' : 'POST'
+      const payload = {
+        phoneNumberId: sender.phoneNumberId, name, language, category, body: fixed ? '' : body,
+        examples: fixed ? [] : variables.map(key => examples[key] ?? ''), libraryName: library?.name,
+        ...design,
+      }
+      let request = jsonRequest(method, payload)
+      if (needsMedia && file) {
+        const uploads = new FormData()
+        uploads.append('template', JSON.stringify(payload))
+        uploads.append('header', file)
+        request = { method, body: uploads }
+      }
+      const path = `${campaignApi}/templates${editing ? `/${template?.id}` : ''}`
+      const result = await api<{ id?: string; status?: string; template?: MetaTemplate }>(path, request)
       onSaved(result.template?.id || result.id || '', result.template?.status || result.status)
     } catch (cause) {
       setError(errorText(cause))
@@ -143,11 +171,11 @@ function TemplateEditor({ editor, sender, onClose, onSaved }: {
   }
 
   return <Sheet open onOpenChange={open => { if (!open && !busy) onClose() }}>
-    <SheetContent className="w-full overflow-y-auto p-5 sm:max-w-lg sm:p-6">
+    <SheetContent className="overflow-y-auto p-4 sm:p-6 data-[side=right]:w-full data-[side=right]:sm:max-w-xl data-[side=right]:lg:max-w-[880px]">
       <SheetTitle>{editing ? 'Edit template' : fixed ? 'Add Meta library template' : 'New template'}</SheetTitle>
       <SheetDescription>{sender.displayPhone} · {fixed ? 'Meta supplies the wording for this template.' : 'Meta reviews templates before they can be used.'}</SheetDescription>
-      <form onSubmit={submit} className="space-y-4">
-        <fieldset disabled={busy} className="space-y-4">
+      <form onSubmit={submit} className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.68fr)] lg:gap-x-7">
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
           {editor.mode === 'new' && !fixed && <label className="block text-xs font-semibold text-navy">
             Start from a demo
             <select className={`${fieldClass} mt-1`} defaultValue="" onChange={event => {
@@ -155,6 +183,7 @@ function TemplateEditor({ editor, sender, onClose, onSaved }: {
               if (starter) {
                 setName(starter.name)
                 setBody(starter.body)
+                setError('')
                 setExamples(Object.fromEntries(starter.examples.map((value, index) => [String(index + 1), value])))
                 setCategory('UTILITY')
               }
@@ -179,9 +208,13 @@ function TemplateEditor({ editor, sender, onClose, onSaved }: {
             </label>
           </div>
           {!fixed && <>
+            <HeaderFields design={design} update={updateDesign} file={file} setFile={setFile} />
             <label className="block text-xs font-semibold text-navy">Message
               <textarea className={`${fieldClass} mt-1 h-auto min-h-28 py-2`} value={body} required maxLength={1024}
-                onChange={event => setBody(event.target.value)} placeholder="Hi {{1}}, your order is ready for pickup." />
+                aria-invalid={Boolean(bodyError)} aria-describedby={bodyError ? 'template-body-error' : undefined}
+                onChange={event => { setBody(event.target.value); setError('') }}
+                placeholder="Hi {{1}}, your order is ready for pickup." />
+              {bodyError && <span id="template-body-error" className="mt-1 block font-normal text-red-700">{bodyError}</span>}
             </label>
             {variables.map(key => <label key={key} className="block text-xs font-semibold text-navy">
               Example for {'{{' + key + '}}'}
@@ -190,14 +223,24 @@ function TemplateEditor({ editor, sender, onClose, onSaved }: {
                 setExamples(current => ({ ...current, [key]: value }))
               }} />
             </label>)}
+            <label className="block text-xs font-semibold text-navy">Footer <span className="font-normal text-slate-500">· Optional</span>
+              <Input className="mt-1" maxLength={60} value={design.footer} placeholder="Reply STOP to opt out"
+                onChange={event => updateDesign({ footer: event.target.value })} />
+            </label>
+            <ButtonFields buttons={design.buttons} update={buttons => updateDesign({ buttons })} />
           </>}
-          {body && <div className="rounded-md bg-slate-50 p-3">
-            <h3 className="mb-1 text-xs font-semibold text-navy">Message preview</h3>
-            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{sample}</p>
-          </div>}
         </fieldset>
-        {error && <p role="alert" className="break-words text-sm text-red-700">{error}</p>}
-        <Button type="submit" disabled={busy}><FilePlus2 />{busy ? 'Submitting…' : fixed ? 'Add to account' : 'Submit to Meta'}</Button>
+        <aside className="min-w-0 space-y-2 lg:sticky lg:top-0">
+          <h3 className="text-xs font-semibold text-navy">WhatsApp preview</h3>
+          <TemplatePreview body={sample} headerFormat={design.headerFormat} file={file}
+            headerText={design.headerFormat === 'TEXT' ? design.headerText : ''} footer={design.footer} buttons={design.buttons} />
+        </aside>
+        <div className="space-y-2 border-t border-slate-100 pt-4 lg:col-span-2">
+          {error && <p role="alert" className="break-words text-sm text-red-700">{error}</p>}
+          <Button type="submit" disabled={busy || Boolean(bodyError) || (needsMedia && !file)}>
+            <FilePlus2 />{busy ? 'Submitting…' : fixed ? 'Add to account' : 'Submit to Meta'}
+          </Button>
+        </div>
       </form>
     </SheetContent>
   </Sheet>

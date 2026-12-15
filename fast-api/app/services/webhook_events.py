@@ -6,6 +6,61 @@ from .message_parser import digits, parse_message, parse_message_reaction, parse
 from .messages import publish, save_message, update_message_reaction, update_message_revision, update_message_status
 
 
+async def notify_template_status(waba_id: str) -> None:
+    if not waba_id.isdigit():
+        return
+    numbers = await get_store().rows(
+        "connections",
+        select="phone_number_id",
+        filters={"waba_id": f"eq.{waba_id}", "status": "eq.active"},
+    )
+    for number in numbers:
+        await publish(number["phone_number_id"], "template_status_update", {})
+
+
+async def sync_template_registry(waba_id: str, field: str, value: dict) -> None:
+    if not waba_id.isdigit():
+        return
+    template_id = str(value.get("message_template_id") or value.get("template_id") or "")
+    if not template_id:
+        return
+    pool = get_store().pool
+    if field == "template_category_update":
+        category = value.get("new_category")
+        if category:
+            await pool.execute("""
+                update whatsapp_template_registry set category = $3, updated_at = now()
+                where waba_id = $1 and template_id = $2
+            """, waba_id, template_id, category)
+            await pool.execute("""
+                update whatsapp_campaigns set template_category = $3
+                where waba_id = $1 and template_id = $2
+                  and state in ('draft','queued','running','paused')
+            """, waba_id, template_id, category)
+        return
+    status = value.get("event") or value.get("status")
+    if status:
+        await pool.execute("""
+            update whatsapp_template_registry set status = $3, updated_at = now()
+            where waba_id = $1 and template_id = $2
+        """, waba_id, template_id, status)
+        if status != "APPROVED":
+            await pool.execute("""
+                update whatsapp_campaigns
+                set state = 'paused', pause_reason = $3
+                where waba_id = $1 and template_id = $2 and state in ('queued','running')
+            """, waba_id, template_id, f"Template status changed to {status}.")
+
+
+async def invalidate_sender_capabilities(waba_id: str) -> None:
+    if waba_id.isdigit():
+        await get_store().pool.execute("""
+            update whatsapp_sender_capabilities
+            set refreshed_at = to_timestamp(0)
+            where waba_id = $1
+        """, waba_id)
+
+
 async def save_account_update(entry: dict, value: dict) -> str | None:
     info = value.get("waba_info") or {}
     waba_id = str(info.get("waba_id") or entry.get("id", ""))
@@ -41,6 +96,19 @@ async def save_account_update(entry: dict, value: dict) -> str | None:
     return None
 
 
+def delivery_error_text(status: dict) -> str | None:
+    if status.get("status") != "failed" or not status.get("errors"):
+        return None
+
+    error = status["errors"][0]
+    details = (error.get("error_data") or {}).get("details")
+    reason = details or error.get("message") or error.get("title")
+    code = error.get("code")
+    if code is not None:
+        return f"Meta error {code} · {reason}" if reason else f"Meta error {code}"
+    return str(reason) if reason else None
+
+
 async def save_live_messages(value: dict, source: str, phone_id: str, business_phone: str) -> None:
     collection = "message_echoes" if source == "smb_message_echoes" else "messages"
 
@@ -66,10 +134,7 @@ async def save_live_messages(value: dict, source: str, phone_id: str, business_p
             continue
         reason = None
         if delivery_status == "failed":
-            errors = status.get("errors") or []
-            first_error = errors[0] if errors else {}
-            details = (first_error.get("error_data") or {}).get("details")
-            reason = str(details or first_error.get("message") or first_error.get("title") or "WhatsApp could not deliver this message.")
+            reason = delivery_error_text(status) or "WhatsApp could not deliver this message."
         await update_message_status(phone_id, message_id, delivery_status, reason)
 
 
@@ -160,7 +225,8 @@ def _contact_row(state: dict, phone_id: str) -> dict | None:
         return None
 
     deleted = state.get("action") in ("remove", "delete")
-    name = "" if deleted else contact.get("full_name") or contact.get("first_name") or ""
+    # A delete event changes the contact state; it must not erase identity data.
+    name = contact.get("full_name") or contact.get("first_name") or ""
     metadata = state.get("metadata") or {}
     raw_timestamp = int(metadata.get("timestamp", 0))
     timestamp = raw_timestamp if raw_timestamp >= 1_000_000_000_000 else raw_timestamp * 1000

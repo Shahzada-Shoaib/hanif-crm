@@ -25,7 +25,7 @@ export default function AccountHierarchy({ companies, users, query, busyUserId, 
 
   return <div className="space-y-3">{groups.map((group, companyIndex) => <details key={`${group.company.id}-${needle}`} className="group overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.03)]" {...(needle ? { open: true } : { defaultOpen: companyIndex === 0 })}>
     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-slate-50 sm:px-5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-trust"><Building2 className="size-4" /></span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground"><Building2 className="size-4" /></span>
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-navy">{group.company.name}</span><span className="mt-0.5 block text-[10px] text-slate-400">{group.admins.length} admin · {group.members.length} user{group.members.length === 1 ? '' : 's'}</span></span>
       <ChevronRight className="size-4 text-slate-400 transition-transform group-open:rotate-90" />
     </summary>
@@ -46,7 +46,7 @@ export default function AccountHierarchy({ companies, users, query, busyUserId, 
 
 function AccountRow({ user, icon, detail, busy, nested, onStatusChange }: { user: CurrentUser; icon: 'admin' | 'user'; detail?: string; busy: boolean; nested?: boolean; onStatusChange: (user: CurrentUser) => void }) {
   return <div className={`flex min-w-0 items-center gap-3 px-3 py-3 sm:px-4 ${nested ? 'border-b border-slate-100 last:border-b-0' : ''}`}>
-    <span className={`grid shrink-0 place-items-center rounded-md ${nested ? 'size-7 bg-white text-slate-400 shadow-sm' : 'size-9 bg-navy text-blue-100'}`}>{icon === 'admin' ? <ShieldCheck className="size-4" /> : <UserRound className="size-3.5" />}</span>
+    <span className={`grid shrink-0 place-items-center rounded-md ${nested ? 'size-7 bg-white text-slate-400 shadow-sm' : 'size-9 bg-navy text-sidebar-foreground'}`}>{icon === 'admin' ? <ShieldCheck className="size-4" /> : <UserRound className="size-3.5" />}</span>
     <span className="min-w-0 flex-1"><span className="flex min-w-0 items-center gap-2"><span className="truncate text-xs font-semibold text-navy">{user.displayName}</span><UserStatusBadge user={user} /></span><span className="mt-0.5 block truncate font-mono text-[9px] text-slate-400">@{user.username}{detail ? ` · ${detail}` : ''}</span></span>
     <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onStatusChange(user)} aria-label={`${user.status === 'active' ? 'Disable' : 'Enable'} ${user.displayName}`} className={`shrink-0 ${user.status === 'active' ? 'text-red-600 hover:bg-red-50 hover:text-red-700' : 'text-teal hover:bg-teal/10 hover:text-teal'}`}>{user.status === 'active' ? <Ban /> : <CheckCircle2 />}<span className="hidden sm:inline">{user.status === 'active' ? 'Disable' : 'Enable'}</span></Button>
   </div>

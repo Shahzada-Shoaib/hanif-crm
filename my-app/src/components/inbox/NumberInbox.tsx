@@ -143,7 +143,7 @@ export default function NumberInbox({ connection }: { connection: Connection }) 
 
   const applyLiveMessage = useCallback((message: ChatMessage, notify: boolean) => {
     const contactId = message.direction === 'in' ? message.from : message.to
-    const isActive = selectedContact === contactId
+    const isActive = selectedContactRef.current === contactId
     if (isActive) merge([message])
     if (isActive && message.direction === 'in') {
       const params = new URLSearchParams({ phoneNumberId: connection.phoneNumberId, throughMessageId: message.id })
@@ -168,7 +168,7 @@ export default function NumberInbox({ connection }: { connection: Connection }) 
       if (bumpTimer.current) window.clearTimeout(bumpTimer.current)
       bumpTimer.current = window.setTimeout(() => setBumpedContact(''), 900)
     }
-  }, [connection.phoneNumberId, merge, playNotificationSound, search, selectedContact])
+  }, [connection.phoneNumberId, merge, playNotificationSound, search])
 
   useEffect(() => {
     const stream = new EventSource(`/api/whatsapp/stream?phoneNumberId=${encodeURIComponent(connection.phoneNumberId)}`)
@@ -278,21 +278,42 @@ export default function NumberInbox({ connection }: { connection: Connection }) 
 
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     {error && <div role="alert" className="border-b border-red-100 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">{error}</div>}
-    <div className="grid min-h-0 flex-1 md:grid-cols-[300px_minmax(0,1fr)]">
-      <aside className={cn('min-h-0 flex-col overflow-hidden border-r border-slate-200 bg-white', mobileChat ? 'hidden md:flex' : 'flex')}>
-        <div className="shrink-0 border-b border-slate-100 p-3">
-          {composerOpen ? <form className="flex gap-1.5" onSubmit={openContact}><Input aria-label="Customer number with country code" autoFocus placeholder="Country code + number" value={recipient} onChange={event => setRecipient(event.target.value)} className="h-8 font-mono text-xs" /><Button size="sm">Open</Button><Button type="button" variant="ghost" size="icon-sm" onClick={() => setComposerOpen(false)} aria-label="Cancel new conversation"><X /></Button></form> : <div className="flex gap-2"><div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" /><Input aria-label="Search all conversations" placeholder="Search all conversations" value={query} onChange={event => setQuery(event.target.value)} className="h-8 bg-slate-50 pl-8 text-xs" /></div><Button type="button" size="icon-sm" onClick={() => setComposerOpen(true)} aria-label="Open a new conversation"><Plus /></Button></div>}
+    <div className="grid min-h-0 flex-1 md:grid-cols-[clamp(17rem,31%,29rem)_minmax(0,1fr)]">
+      <aside aria-labelledby="conversation-list-heading" className={cn('min-h-0 min-w-0 flex-col overflow-hidden bg-white md:border-r md:border-border', mobileChat ? 'hidden md:flex' : 'flex')}>
+        <div className="shrink-0 space-y-3 border-b border-border px-4 pt-4 pb-3 sm:px-5">
+          <div className="flex items-center justify-between gap-3">
+            <h1 id="conversation-list-heading" className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Conversations</h1>
+            {composerOpen
+              ? <Button type="button" variant="ghost" size="icon-lg" className="rounded-full" onClick={() => setComposerOpen(false)} aria-label="Cancel new conversation"><X /></Button>
+              : <Button type="button" size="icon-lg" className="rounded-full" onClick={() => setComposerOpen(true)} aria-label="Open a new conversation"><Plus /></Button>}
+          </div>
+          {composerOpen ? <form className="flex items-center gap-2" onSubmit={openContact}>
+            <Input aria-label="Customer number with country code" autoFocus placeholder="Country code + number" value={recipient} onChange={event => setRecipient(event.target.value)} className="h-10 min-w-0 flex-1 rounded-full border-border bg-muted px-3 font-mono text-xs" />
+            <Button size="sm" className="shrink-0">Open</Button>
+          </form> : <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input aria-label="Search all conversations" placeholder="Search conversations" value={query} onChange={event => setQuery(event.target.value)} className="h-10 rounded-full border-transparent bg-muted pl-9 text-sm" />
+          </div>}
         </div>
-        <div className="crm-scrollbar min-h-0 flex-1 overflow-y-auto p-2" onScroll={event => { const target = event.currentTarget; if (target.scrollHeight - target.scrollTop - target.clientHeight < 240) void loadMoreConversations() }}>
-          {loading && !conversations.length && <div className="space-y-2 p-1">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="flex gap-3 p-2"><Skeleton className="size-9 rounded-lg" /><div className="flex-1"><Skeleton className="h-3 w-24" /><Skeleton className="mt-2 h-2.5 w-full" /></div></div>)}</div>}
-          {!loading && !conversations.length && <div className="grid min-h-72 place-items-center px-5 text-center"><div><span className="mx-auto grid size-10 place-items-center rounded-lg bg-slate-100 text-slate-400"><MessageSquareText className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">{search ? 'No matching conversations' : 'Your inbox is ready'}</p><p className="mt-1 text-xs leading-5 text-slate-500">{search ? 'The complete conversation history was searched.' : 'Incoming customer messages will appear here.'}</p></div></div>}
-          <div className="space-y-0.5">{conversations.map(conversation => {
+        <div className="crm-scrollbar inbox-scrollbar min-h-0 flex-1 overflow-y-auto px-2 py-3 sm:px-3" onScroll={event => { const target = event.currentTarget; if (target.scrollHeight - target.scrollTop - target.clientHeight < 240) void loadMoreConversations() }}>
+          {loading && !conversations.length && <div className="space-y-2 p-1">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="flex items-center gap-3 p-2"><Skeleton className="size-11 rounded-full" /><div className="flex-1"><Skeleton className="h-3 w-24" /><Skeleton className="mt-2 h-2.5 w-full" /></div></div>)}</div>}
+          {!loading && !conversations.length && <div className="grid min-h-72 place-items-center px-5 text-center"><div><span className="mx-auto grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground"><MessageSquareText className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">{search ? 'No matching conversations' : 'Your inbox is ready'}</p><p className="mt-1 text-xs leading-5 text-slate-500">{search ? 'The complete conversation history was searched.' : 'Incoming customer messages will appear here.'}</p></div></div>}
+          <div className="space-y-1">{conversations.map(conversation => {
             const { contactId: contact, lastMessage: last } = conversation
             const name = conversation.contactName || contact
             const selected = selectedContact === contact
-            return <button type="button" key={contact} onClick={() => selectContact(contact)} className={cn('group flex w-full gap-3 rounded-md border-l-2 px-2.5 py-2.5 text-left transition-colors', selected ? 'border-trust bg-blue-50/75' : 'border-transparent hover:bg-slate-50', bumpedContact === contact && 'bg-blue-50')}>
-              <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-xs font-semibold', selected ? 'bg-trust text-white' : 'bg-slate-100 text-slate-500')}>{initials(name)}</span>
-              <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className={cn('truncate text-xs font-semibold', conversation.unreadCount ? 'text-navy' : 'text-slate-700')}>{name}</span><time className="shrink-0 font-mono text-[8px] text-slate-400">{formatListTime(last.timestamp)}</time></span><span className="mt-1 flex items-center gap-2"><span className={cn('block flex-1 truncate text-[11px]', conversation.unreadCount ? 'font-medium text-slate-600' : 'text-slate-400')}>{last.direction === 'out' ? 'You: ' : ''}{last.text}</span>{conversation.unreadCount > 0 && <span className="grid min-w-4 place-items-center rounded-full bg-trust px-1 text-[8px] font-semibold leading-4 text-white">{conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</span>}</span></span>
+            return <button type="button" key={contact} aria-pressed={selected} onClick={() => selectContact(contact)} className={cn('flex min-h-16 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary', selected ? 'bg-accent' : 'hover:bg-muted', bumpedContact === contact && 'bg-accent')}>
+              <span aria-hidden="true" className={cn('grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold', selected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground')}>{initials(name)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2">
+                  <span className={cn('truncate text-sm text-foreground', conversation.unreadCount ? 'font-semibold' : 'font-medium')}>{name}</span>
+                  <time className={cn('shrink-0 text-[11px] tabular-nums', conversation.unreadCount ? 'font-semibold text-primary' : 'text-muted-foreground')}>{formatListTime(last.timestamp)}</time>
+                </span>
+                <span className="mt-0.5 flex items-center gap-2">
+                  <span className="block min-w-0 flex-1 truncate text-xs text-muted-foreground">{last.direction === 'out' ? 'You: ' : ''}{last.text}</span>
+                  {conversation.unreadCount > 0 && <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-5 text-primary-foreground">{conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</span>}
+                </span>
+              </span>
             </button>
           })}</div>
           {loadingMoreConversations && <div className="flex items-center justify-center gap-2 py-4 text-[10px] text-slate-400"><LoaderCircle className="size-3.5 animate-spin" />Loading older conversations</div>}
@@ -300,7 +321,7 @@ export default function NumberInbox({ connection }: { connection: Connection }) 
       </aside>
 
       <div className={cn('min-h-0 min-w-0', mobileChat ? 'flex' : 'hidden md:flex')}>
-        {selectedContact ? <Chat connection={connection} contact={selectedContact} contactName={activeConversation?.contactName} messages={messages} loading={loadingMessages} hasOlder={Boolean(messageCursor)} loadingOlder={loadingOlderMessages} onLoadOlder={loadOlderMessages} onSent={message => applyLiveMessage(message, false)} onBack={() => setMobileChat(false)} /> : <div className="grid min-h-0 flex-1 place-items-center bg-[#f7f9fc] p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-xl border border-slate-200 bg-white text-slate-400 shadow-sm"><UserRound className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">Choose a conversation</p><p className="mt-1 text-xs text-slate-500">Select a customer thread or open a new number.</p></div></div>}
+        {selectedContact ? <Chat connection={connection} contact={selectedContact} contactName={activeConversation?.contactName} messages={messages} loading={loadingMessages} hasOlder={Boolean(messageCursor)} loadingOlder={loadingOlderMessages} onLoadOlder={loadOlderMessages} onSent={message => applyLiveMessage(message, false)} onBack={() => setMobileChat(false)} /> : <div className="chat-wallpaper grid min-h-0 flex-1 place-items-center p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-xl border border-border bg-white text-teal shadow-sm"><UserRound className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">Choose a conversation</p><p className="mt-1 text-xs text-muted-foreground">Select a customer thread or open a new number.</p></div></div>}
       </div>
     </div>
   </div>

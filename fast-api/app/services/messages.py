@@ -40,7 +40,7 @@ async def save_message(message: dict, notify=False, source="live") -> None:
             "phone_number_id": f"eq.{message['phoneNumberId']}",
             "id": f"eq.{message['id']}",
         })
-        if source in ("live", "history"):
+        if source in ("live", "history", "outgoing"):
             schedule_media_cache(message["phoneNumberId"], media["id"])
     changed = bool(result and result[0].get("was_changed"))
     if notify and changed:

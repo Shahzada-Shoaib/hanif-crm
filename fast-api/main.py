@@ -1,24 +1,23 @@
 import asyncio
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import FRONTEND_ORIGINS
 from app.database import connect, disconnect
 from app.routers import auth, campaigns, companies, history, media, messages, onboarding, users, webhook, workspace, workspaces
-from app.services.campaigns import run_worker
+from app.services.webhook_worker import WebhookInboxWorker
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await connect()
-    worker = asyncio.create_task(run_worker())
+    webhook_worker = asyncio.create_task(WebhookInboxWorker().run())
     try:
         yield
     finally:
-        worker.cancel()
-        with suppress(asyncio.CancelledError):
-            await worker
+        webhook_worker.cancel()
+        await asyncio.gather(webhook_worker, return_exceptions=True)
         await disconnect()
 
 

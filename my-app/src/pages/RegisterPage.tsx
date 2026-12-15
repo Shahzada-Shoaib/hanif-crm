@@ -36,9 +36,9 @@ export default function RegisterPage({ onRegister }: { onRegister: (user: Curren
     }
   }
 
-  return <main className="grid min-h-screen place-items-center bg-[#f7f9fc] px-5 py-10">
+  return <main className="grid min-h-screen place-items-center bg-background px-5 py-10">
     <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_18px_50px_rgb(23_43_77/0.08)]">
-      <div className="border-b border-slate-100 px-6 py-5"><span className="grid size-10 place-items-center rounded-lg bg-blue-50 text-trust"><Building2 className="size-5" /></span><h1 className="mt-4 text-xl font-semibold tracking-tight text-navy">Create your workspace</h1><p className="mt-1 text-sm leading-6 text-slate-500">Create your admin account, then add companies, WhatsApp numbers and team members.</p></div>
+      <div className="border-b border-slate-100 px-6 py-5"><span className="grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground"><Building2 className="size-5" /></span><h1 className="mt-4 text-xl font-semibold tracking-tight text-navy">Create your workspace</h1><p className="mt-1 text-sm leading-6 text-slate-500">Create your admin account, then add companies, WhatsApp numbers and team members.</p></div>
       <form className="space-y-4 px-6 py-5" onSubmit={submit}>
         <div className="space-y-2"><Label htmlFor="workspace-name">Business or workspace name</Label><Input id="workspace-name" required minLength={2} maxLength={60} value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Hanif CRM" /></div>
         <div className="space-y-2"><Label htmlFor="full-name">Your name</Label><Input id="full-name" required minLength={2} maxLength={60} value={displayName} onChange={event => setDisplayName(event.target.value)} placeholder="e.g. Shoaib Hanif" /></div>

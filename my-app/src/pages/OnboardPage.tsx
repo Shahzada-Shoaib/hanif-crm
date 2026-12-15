@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api } from '@/services/api'
 import type { Bootstrap, Connection } from '@/types'
 
-type Settings = { url: string | null; tokenConfigured: boolean; jobs: { wabaId: string; status: string; error: string | null }[]; connections: Connection[] }
+type Settings = { url: string | null; tokenConfigured: boolean; jobs: { wabaId: string; status: string; error: string | null; updatedAt: number }[]; connections: Connection[] }
 
 export default function OnboardPage({ data, onConnections }: { data: Bootstrap; onConnections: (items: Connection[]) => void }) {
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -59,7 +59,7 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
     return result
   }
 
-  async function pollForConnection(selectedCompanyId: string, existingIds: Set<string>, generation: number) {
+  async function pollForConnection(selectedCompanyId: string, existingIds: Set<string>, generation: number, startedAt: number) {
     setChecking(true)
     setNotice('Waiting for Meta to finish connecting the number...')
     const deadline = Date.now() + 15 * 60 * 1000
@@ -68,8 +68,9 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
         await new Promise(resolve => window.setTimeout(resolve, 4000))
         if (pollGeneration.current !== generation) return
         const result = await reconcile(selectedCompanyId)
-        const latestJob = result.jobs[0]
-        const imported = result.connections.some(item => item.companyId === selectedCompanyId && !existingIds.has(item.phoneNumberId))
+        const latestJob = result.jobs.find(job => job.updatedAt >= startedAt)
+        const imported = result.connections.some(item => item.companyId === selectedCompanyId
+          && item.status !== 'disconnected' && !existingIds.has(item.phoneNumberId) && item.updatedAt >= startedAt)
         if (imported || latestJob?.status === 'complete') {
           setError('')
           setNotice('WhatsApp number connected successfully.')
@@ -119,9 +120,9 @@ export default function OnboardPage({ data, onConnections }: { data: Bootstrap; 
     const generation = ++pollGeneration.current
     setStarting(true); setError(''); setNotice('')
     try {
-      const result = await api<{ url: string }>('/api/whatsapp/hosted/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ companyId: selectedCompanyId }) })
+      const result = await api<{ url: string; startedAt: number }>('/api/whatsapp/hosted/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ companyId: selectedCompanyId }) })
       if (popup) { popup.opener = null; popup.location.href = result.url } else window.location.href = result.url
-      if (popup) void pollForConnection(selectedCompanyId, existingIds, generation)
+      if (popup) void pollForConnection(selectedCompanyId, existingIds, generation, result.startedAt)
     } catch (cause) {
       popup?.close()
       setError(cause instanceof Error ? cause.message : 'Could not start Meta onboarding.')

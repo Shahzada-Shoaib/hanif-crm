@@ -21,6 +21,7 @@ backups/
 *.dump
 *.sql
 !fast-api/migrations/010_campaigns.sql
+!fast-api/migrations/012_preserve_deleted_contact_names.sql
 *.backup
 
 # IDE/OS
@@ -28,3 +29,6 @@ backups/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local development tools
+.tools/

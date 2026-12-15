@@ -1,5 +1,10 @@
 export const campaignApi = '/api/whatsapp/campaigns'
 
+export type MediaFormat = 'IMAGE' | 'VIDEO'
+export type HeaderFormat = 'NONE' | 'TEXT' | MediaFormat
+export type TemplateButton = { type: string; text: string; url: string; urlExample: string; phoneNumber: string }
+export type TemplateDesign = { headerFormat: HeaderFormat; headerText: string; footer: string; buttons: TemplateButton[] }
+
 export type MetaTemplate = {
   id: string
   name: string
@@ -7,6 +12,11 @@ export type MetaTemplate = {
   category: string
   status: string
   body: string
+  headerFormat: string
+  headerText: string
+  headerImageUrl?: string | null
+  footer: string
+  buttons: TemplateButton[]
   examples: string[]
   rejectedReason: string | null
   library: boolean
@@ -14,6 +24,10 @@ export type MetaTemplate = {
   duplicable: boolean
   variables: string[]
   issue: string | null
+}
+
+export function mediaFormat(headerFormat?: string): MediaFormat | undefined {
+  return headerFormat === 'IMAGE' || headerFormat === 'VIDEO' ? headerFormat : undefined
 }
 
 export type LibraryTemplate = { name: string; language: string; body: string }

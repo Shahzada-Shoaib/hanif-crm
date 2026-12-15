@@ -12,8 +12,13 @@ from .tenancy import can_access_company
 
 async def settings(user: dict, company_id: str | None = None) -> dict:
     filters = {"company_id": f"eq.{company_id}"} if company_id and await can_access_company(user, company_id) else {"company_id": "eq.__none__"}
-    rows = await get_store().rows("hosted_onboarding", select="waba_id,status,error", filters=filters, order="updated_at.desc")
-    return {"url": _onboarding_url(), "tokenConfigured": bool(_system_token()), "jobs": [{"wabaId": row["waba_id"], "status": row["status"], "error": row.get("error")} for row in rows], "connections": await list_connections(user, include_inactive=True)}
+    rows = await get_store().rows("hosted_onboarding", select="waba_id,status,error,updated_at", filters=filters, order="updated_at.desc")
+    jobs = [{
+        "wabaId": row["waba_id"], "status": row["status"], "error": row.get("error"),
+        "updatedAt": int(row["updated_at"]),
+    } for row in rows]
+    return {"url": _onboarding_url(), "tokenConfigured": bool(_system_token()), "jobs": jobs,
+            "connections": await list_connections(user, include_inactive=True)}
 
 
 async def start_onboarding(user: dict, company_id: str) -> dict:
@@ -36,7 +41,7 @@ async def start_onboarding(user: dict, company_id: str) -> dict:
         "started_at": now,
         "expires_at": now + 15 * 60 * 1000,
     })
-    return {"url": url}
+    return {"url": url, "startedAt": now}
 
 
 async def reconcile(user: dict, company_id: str) -> dict:
@@ -45,7 +50,8 @@ async def reconcile(user: dict, company_id: str) -> dict:
     intents = await get_store().rows("onboarding_intents", filters={"id": "eq.active"}, limit=1)
     intent = intents[0] if intents else None
     if not intent or intent["workspace_id"] != user["workspaceId"] or intent["company_id"] != company_id or int(intent["expires_at"]) <= timestamp_ms():
-        raise ValueError("Open Meta onboarding for this company before checking the connection.")
+        # A completed webhook can consume the intent before the browser checks the result.
+        return await settings(user, company_id)
     token = _system_token()
     if token:
         events = await get_store().rows("account_updates", select="payload,received_at", order="received_at.desc")
@@ -53,9 +59,7 @@ async def reconcile(user: dict, company_id: str) -> dict:
         if jobs:
             await _process_job(jobs[0], events, token, company_id)
             await get_store().delete("onboarding_intents", {"id": "eq.active"})
-    result = await settings(user, company_id)
-    result["connections"] = await list_connections(user, include_inactive=True)
-    return result
+    return await settings(user, company_id)
 
 
 async def process_pending_onboarding(waba_id: str) -> None:
@@ -111,7 +115,7 @@ async def _process_job(waba_id: str, events: list[dict], system_token: str, comp
         business_token = response.get("access_token")
         if not business_token:
             raise RuntimeError("Meta did not return a customer business token.")
-        imported = await import_account(waba_id, business_token, company_id)
+        imported = await import_account(waba_id, business_token, company_id, owner_id)
         if not imported["connections"]:
             raise RuntimeError(imported["warning"] or "No phone numbers returned.")
         for connection in imported["connections"]:

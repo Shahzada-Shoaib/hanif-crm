@@ -13,80 +13,80 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
-  --background: #f5f7fa;
-  --foreground: #172b4d;
+  --background: #f2f5f2;
+  --foreground: #172b24;
   --card: #ffffff;
-  --card-foreground: #172b4d;
+  --card-foreground: #172b24;
   --popover: #ffffff;
-  --popover-foreground: #172b4d;
-  --primary: #2563eb;
+  --popover-foreground: #172b24;
+  --primary: #0b735e;
   --primary-foreground: #ffffff;
-  --secondary: #edf1f6;
-  --secondary-foreground: #253858;
-  --muted: #eef2f6;
-  --muted-foreground: #64748b;
-  --accent: #e7f4f2;
-  --accent-foreground: #0f766e;
+  --secondary: #e7efe9;
+  --secondary-foreground: #274537;
+  --muted: #edf2ee;
+  --muted-foreground: #53665e;
+  --accent: #e0f2e6;
+  --accent-foreground: #145343;
   --destructive: #dc2626;
-  --border: #dce3eb;
-  --input: #cbd5e1;
-  --ring: #2563eb;
+  --border: #d8e2da;
+  --input: #c6d4c9;
+  --ring: #0b735e;
   --success: #0f766e;
   --success-foreground: #ffffff;
   --warning: #d97706;
   --warning-foreground: #422006;
-  --info: #2563eb;
+  --info: #116b63;
   --info-foreground: #ffffff;
-  --chart-1: #2563eb;
+  --chart-1: #0b735e;
   --chart-2: #0f766e;
   --chart-3: #7c3aed;
   --chart-4: #d97706;
   --chart-5: #475569;
   --radius: 0.5rem;
-  --sidebar: #172b4d;
-  --sidebar-foreground: #dfe7f2;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #172b4d;
-  --sidebar-accent: #243b63;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #2d456b;
-  --sidebar-ring: #60a5fa;
+  --sidebar: #f0f3ef;
+  --sidebar-foreground: #41534a;
+  --sidebar-primary: #dcefe3;
+  --sidebar-primary-foreground: #174b38;
+  --sidebar-accent: #e4ebe4;
+  --sidebar-accent-foreground: #213e31;
+  --sidebar-border: #dce4dc;
+  --sidebar-ring: #0b735e;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0f172a;
-  --foreground: #e8eef7;
-  --card: #17233b;
-  --card-foreground: #e8eef7;
-  --popover: #17233b;
-  --popover-foreground: #e8eef7;
-  --primary: #60a5fa;
-  --primary-foreground: #0f1d36;
-  --secondary: #24334e;
-  --secondary-foreground: #e8eef7;
-  --muted: #202e46;
-  --muted-foreground: #a4b2c6;
-  --accent: #173e44;
-  --accent-foreground: #7dd3c7;
+  --background: #101d19;
+  --foreground: #e7f1eb;
+  --card: #192c25;
+  --card-foreground: #e7f1eb;
+  --popover: #192c25;
+  --popover-foreground: #e7f1eb;
+  --primary: #78d7a8;
+  --primary-foreground: #102d20;
+  --secondary: #283e34;
+  --secondary-foreground: #e7f1eb;
+  --muted: #22352c;
+  --muted-foreground: #adc5b8;
+  --accent: #244c3d;
+  --accent-foreground: #a4edc3;
   --destructive: #f87171;
-  --border: #34445e;
-  --input: #465873;
-  --ring: #60a5fa;
+  --border: #365347;
+  --input: #46695b;
+  --ring: #78d7a8;
   --success: #2dd4bf;
   --success-foreground: #102d2b;
   --warning: #fbbf24;
   --warning-foreground: #382608;
-  --info: #60a5fa;
-  --info-foreground: #102447;
-  --sidebar: #101c33;
-  --sidebar-foreground: #dfe7f2;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #172b4d;
-  --sidebar-accent: #243b63;
+  --info: #76d6c9;
+  --info-foreground: #102d2b;
+  --sidebar: #102e26;
+  --sidebar-foreground: #e3f0e9;
+  --sidebar-primary: #d7f1e1;
+  --sidebar-primary-foreground: #134437;
+  --sidebar-accent: #205143;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #2d456b;
-  --sidebar-ring: #60a5fa;
+  --sidebar-border: #31594c;
+  --sidebar-ring: #83d9ad;
 }
 
 @theme inline {
@@ -117,9 +117,10 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
-  --color-navy: #172b4d;
-  --color-trust: #2563eb;
+  --color-navy: #172b24;
+  --color-trust: #0b735e;
   --color-teal: #0f766e;
+  --color-chat-canvas: #f3eee6;
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -181,8 +182,16 @@
 }
 
 @layer utilities {
+  .chat-wallpaper {
+    background-color: var(--color-chat-canvas);
+    background-image: url('/images/conversation-wallpaper.png');
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+
   .crm-scrollbar {
-    scrollbar-color: #94a3b8 transparent;
+    scrollbar-color: #91a798 transparent;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
   }
@@ -196,15 +205,48 @@
   }
 
   .crm-scrollbar::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: #c6d4c9;
     border: 2px solid transparent;
     border-radius: 999px;
     background-clip: padding-box;
   }
 
   .crm-scrollbar:hover::-webkit-scrollbar-thumb {
-    background: #94a3b8;
+    background: #91a798;
     background-clip: padding-box;
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    .inbox-scrollbar {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    .inbox-scrollbar::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .inbox-scrollbar::-webkit-scrollbar-thumb {
+      border-width: 1px;
+    }
+
+    .inbox-scrollbar::-webkit-scrollbar-button:single-button:vertical {
+      display: block;
+      height: 9px;
+      color: #688471;
+      background-color: transparent;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: 5px 4px;
+    }
+
+    .inbox-scrollbar::-webkit-scrollbar-button:single-button:vertical:decrement {
+      background-image: conic-gradient(from 145deg at 50% 0%, currentColor 70deg, transparent 0);
+    }
+
+    .inbox-scrollbar::-webkit-scrollbar-button:single-button:vertical:increment {
+      background-image: conic-gradient(from -35deg at 50% 100%, currentColor 70deg, transparent 0);
+    }
   }
 
   .route-entry {
@@ -230,8 +272,8 @@
     width: 7px;
     height: 7px;
     border-radius: 999px;
-    background: #2563eb;
-    box-shadow: 0 0 0 5px rgb(37 99 235 / 10%);
+    background: var(--primary);
+    box-shadow: 0 0 0 5px color-mix(in oklch, var(--primary) 10%, transparent);
     animation: route-signal 3.8s cubic-bezier(.4, 0, .2, 1) infinite;
   }
 
@@ -250,8 +292,8 @@
 }
 
 @keyframes route-node {
-  0%, 22%, 100% { border-color: #dce3eb; transform: translateY(0); }
-  34%, 62% { border-color: #bfdbfe; transform: translateY(-3px); }
+  0%, 22%, 100% { border-color: var(--border); transform: translateY(0); }
+  34%, 62% { border-color: #b6d8c3; transform: translateY(-3px); }
 }
 
 @keyframes route-signal {

@@ -70,7 +70,7 @@ export default function AccountsPage() {
           const userNames = account.users.map(user => user.displayName).join(', ')
           const companyNames = account.companyList.map(company => company.name).join(', ')
           return <div key={account.id} style={accountColumns} className="grid min-h-14 items-center gap-2 border-b border-slate-100 px-4 py-2 last:border-b-0">
-            <div className="flex min-w-0 items-center gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-trust"><UserRound className="size-4" /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-navy">{account.displayName}</span><span className="block truncate font-mono text-[10px] text-slate-400">@{account.username}</span></span></div>
+            <div className="flex min-w-0 items-center gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground"><UserRound className="size-4" /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-navy">{account.displayName}</span><span className="block truncate font-mono text-[10px] text-slate-400">@{account.username}</span></span></div>
             <div className="flex min-w-0 items-center gap-2"><Building2 className="size-3.5 shrink-0 text-slate-400" /><span className="truncate text-xs text-slate-600" title={account.workspaceName}>{account.workspaceName}</span></div>
             <span className={`truncate text-xs ${userNames ? 'text-slate-600' : 'text-slate-400'}`} title={userNames}>{userNames || 'No users'}</span>
             <span className={`truncate text-xs ${companyNames ? 'text-slate-600' : 'text-slate-400'}`} title={companyNames}>{companyNames || 'No companies'}</span>
@@ -84,5 +84,5 @@ export default function AccountsPage() {
 }
 
 function Metric({ icon: Icon, value, label }: { icon: typeof UsersRound; value: number; label: string }) {
-  return <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3"><span className="grid size-9 place-items-center rounded-lg bg-blue-50 text-trust"><Icon className="size-4" /></span><span><span className="block text-lg font-semibold leading-none text-navy">{value}</span><span className="mt-1 block text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">{label}</span></span></div>
+  return <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3"><span className="grid size-9 place-items-center rounded-lg bg-accent text-accent-foreground"><Icon className="size-4" /></span><span><span className="block text-lg font-semibold leading-none text-navy">{value}</span><span className="mt-1 block text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">{label}</span></span></div>
 }

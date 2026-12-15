@@ -13,6 +13,7 @@ def public_connection(row: dict) -> dict:
         "webhookSubscribed": row["webhook_subscribed"],
         "updatedAt": int(row["updated_at"]),
         "companyId": row.get("company_id"),
+        "businessPortfolioId": row.get("business_portfolio_id"),
         "status": row.get("status", "active"),
     }
 
@@ -35,7 +36,10 @@ async def get_connection(phone_id: str, include_token=False, include_inactive=Fa
     return connection
 
 
-async def import_account(waba_id: str, token: str, company_id: str | None = None) -> dict:
+async def import_account(
+    waba_id: str, token: str, company_id: str | None = None,
+    business_portfolio_id: str | None = None,
+) -> dict:
     if not waba_id.isdigit():
         raise ValueError("Invalid account ID.")
     phones, cursor, seen = [], "", set()
@@ -57,14 +61,19 @@ async def import_account(waba_id: str, token: str, company_id: str | None = None
         warning = f"Numbers saved, but webhook subscription failed. {error}"
 
     store = get_store()
-    old_rows = await store.rows("connections", select="phone_number_id,company_id", filters={"waba_id": f"eq.{waba_id}"})
+    old_rows = await store.rows(
+        "connections", select="phone_number_id,company_id,business_portfolio_id",
+        filters={"waba_id": f"eq.{waba_id}"},
+    )
     companies = {row["phone_number_id"]: row.get("company_id") for row in old_rows}
+    portfolios = {row["phone_number_id"]: row.get("business_portfolio_id") for row in old_rows}
     connections = [{
         "phoneNumberId": phone["id"], "wabaId": waba_id,
         "displayPhone": phone.get("display_phone_number", phone["id"]),
         "verifiedName": phone.get("verified_name", "WhatsApp Business"),
         "webhookSubscribed": subscribed, "updatedAt": timestamp_ms(),
         "companyId": companies.get(phone["id"]) or company_id,
+        "businessPortfolioId": business_portfolio_id or portfolios.get(phone["id"]),
     } for phone in phones]
     if connections:
         rows = await store.insert("connections", [{
@@ -73,6 +82,7 @@ async def import_account(waba_id: str, token: str, company_id: str | None = None
             "encrypted_token": encrypt_token(token, item["phoneNumberId"]),
             "webhook_subscribed": subscribed, "updated_at": item["updatedAt"],
             "company_id": item["companyId"], "status": "active",
+            "business_portfolio_id": item["businessPortfolioId"],
         } for item in connections], preserve_on_conflict=("verified_name",))
         connections = [public_connection(row) for row in rows]
     return {"connections": connections, "warning": warning or ("No numbers returned by Meta." if not connections else None)}

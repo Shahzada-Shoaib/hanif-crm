@@ -31,6 +31,12 @@ REQUIRED_TABLES = {
     "whatsapp_campaigns",
     "whatsapp_campaign_opt_outs",
     "whatsapp_campaign_recipients",
+    "whatsapp_campaign_counter_shards",
+    "whatsapp_campaign_imports",
+    "whatsapp_portfolio_recipient_reservations",
+    "whatsapp_sender_capabilities",
+    "whatsapp_template_registry",
+    "whatsapp_webhook_events",
     "workspaces",
 }
 

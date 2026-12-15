@@ -3,9 +3,11 @@ import json
 import re
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from starlette.datastructures import UploadFile
 from ..core.security import SESSION_COOKIE, require_user, timestamp_ms
 from ..services.auth import session_user
 from ..services.access import accessible_connection
+from ..services.chat_media import MAX_ATTACHMENT_BYTES, VoiceEncoderUnavailable, send_chat_media
 from ..services.messages import (
     list_conversation_messages,
     list_conversations,
@@ -13,7 +15,7 @@ from ..services.messages import (
     save_message,
     subscribers,
 )
-from ..services.meta import graph
+from ..services.meta import MetaError, graph
 
 router = APIRouter(prefix="/api/whatsapp", tags=["messages"])
 
@@ -70,6 +72,38 @@ async def send(request: Request, user: dict = Depends(require_user)):
         raise HTTPException(502, "Meta did not return a message ID.")
 
     message = _outgoing_message(message_id, phone_id, recipient, text)
+    await save_message(message, notify=True, source="outgoing")
+    return {"ok": True, "message": message}
+
+
+@router.post("/send-media")
+async def send_media(request: Request, user: dict = Depends(require_user)):
+    length = request.headers.get("content-length", "")
+    if not length.isascii() or not length.isdecimal() or len(length) > 9:
+        raise HTTPException(400, "Upload a file with a known size.")
+    if int(length) > MAX_ATTACHMENT_BYTES + 64 * 1024:
+        raise HTTPException(413, "Attachments must be 16 MB or smaller.")
+    async with request.form(max_files=1, max_fields=3) as form:
+        phone_id = str(form.get("phoneNumberId", ""))
+        recipient = re.sub(r"\D", "", str(form.get("to", "")))
+        if not phone_id.isdigit() or not re.fullmatch(r"[1-9]\d{6,14}", recipient):
+            raise HTTPException(400, "Select a linked number and enter a valid recipient.")
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise HTTPException(400, "Choose a file to send.")
+        connection = await accessible_connection(user, phone_id, include_token=True)
+        voice = form.get("voice") == "true"
+        try:
+            message_id, kind, media = await send_chat_media(connection, recipient, file, voice)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        except VoiceEncoderUnavailable as error:
+            raise HTTPException(503, str(error)) from error
+        except MetaError as error:
+            raise HTTPException(502, str(error)) from error
+
+    text = "Voice message" if voice else media["filename"]
+    message = {**_outgoing_message(message_id, phone_id, recipient, text), "type": kind, "media": media}
     await save_message(message, notify=True, source="outgoing")
     return {"ok": True, "message": message}
 
