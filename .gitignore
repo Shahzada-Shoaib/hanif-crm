@@ -22,6 +22,7 @@ backups/
 *.sql
 !fast-api/migrations/010_campaigns.sql
 !fast-api/migrations/012_preserve_deleted_contact_names.sql
+!fast-api/migrations/014_customers.sql
 *.backup
 
 # IDE/OS

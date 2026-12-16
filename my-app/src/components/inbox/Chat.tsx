@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { AlertCircle, ArrowLeft, Check, CheckCheck, Download, FileText, LoaderCircle, MessageSquareOff, MessageSquareText, PencilLine, Play } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, CheckCheck, ContactRound, Download, FileText, LoaderCircle, MessageSquareOff, MessageSquareText, PencilLine, Play } from 'lucide-react'
 import type { ChatMessage, Connection } from '@/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import ChatComposer, { type ChatComposerHandle } from './ChatComposer'
+import CustomerProfilePanel from './CustomerProfilePanel'
 
 type MediaPreview = {
   type: 'image' | 'video'
@@ -28,6 +29,7 @@ const messageDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'mediu
 
 export default function Chat({ connection, contact, contactName, messages, loading, hasOlder, loadingOlder, onLoadOlder, onSent, onBack }: Props) {
   const [mediaPreview, setMediaPreview] = useState<MediaPreview | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
   const composer = useRef<ChatComposerHandle>(null)
   const messageViewport = useRef<HTMLDivElement>(null)
   const previousContact = useRef<string | null>(null)
@@ -88,7 +90,8 @@ export default function Chat({ connection, contact, contactName, messages, loadi
         {onBack && <Button type="button" variant="ghost" size="icon-sm" onClick={() => { composer.current?.cancelRecording(); onBack() }} className="md:hidden" aria-label="Back to conversations"><ArrowLeft /></Button>}
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials(displayName)}</span>
         <div className="min-w-0"><h2 className="truncate text-base font-semibold text-foreground">{displayName}</h2><p className="mt-0.5 truncate text-xs text-muted-foreground">+{contact}</p></div>
-        <div className={`ml-auto flex shrink-0 items-center gap-2 text-[11px] ${disconnected ? 'text-red-700' : 'text-muted-foreground'}`}><span className={`size-1.5 rounded-full ${disconnected ? 'bg-red-500' : 'bg-primary'}`} /><span className="hidden sm:inline">{disconnected ? 'Disconnected' : 'WhatsApp conversation'}</span></div>
+        <div className={`ml-auto hidden shrink-0 items-center gap-2 text-[11px] sm:flex ${disconnected ? 'text-red-700' : 'text-muted-foreground'}`}><span className={`size-1.5 rounded-full ${disconnected ? 'bg-red-500' : 'bg-primary'}`} /><span>{disconnected ? 'Disconnected' : 'WhatsApp conversation'}</span></div>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileOpen(true)} aria-label="Open customer profile" title="Customer profile"><ContactRound /></Button>
       </header>
 
       <div ref={messageViewport} onScroll={event => { if (event.currentTarget.scrollTop < 120) void loadOlder() }} className="chat-wallpaper crm-scrollbar inbox-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8">
@@ -131,6 +134,8 @@ export default function Chat({ connection, contact, contactName, messages, loadi
         </div>
       </DialogContent>
     </Dialog>
+
+    <CustomerProfilePanel open={profileOpen} onOpenChange={setProfileOpen} contact={contact} fallbackName={displayName} />
 
   </div>
 }
