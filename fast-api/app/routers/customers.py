@@ -23,7 +23,7 @@ class CustomerInput(BaseModel):
     phones: list[PhoneInput] = Field(default_factory=list, max_length=10)
     email: str | None = Field(default=None, max_length=200)
     companyName: str | None = Field(default=None, max_length=160)
-    customerType: str = Field(default="Customer", min_length=1, max_length=50)
+    customerType: str = Field(default="", max_length=50)
     tags: list[str] = Field(default_factory=list, max_length=20)
     dateOfBirth: date | None = None
     city: str | None = Field(default=None, max_length=100)

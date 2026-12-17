@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { AlertCircle, ArrowLeft, Check, CheckCheck, ContactRound, Download, FileText, LoaderCircle, MessageSquareOff, MessageSquareText, PencilLine, Play } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, CheckCheck, Download, FileText, LoaderCircle, MessageSquareOff, MessageSquareText, PencilLine, Play, UserRound } from 'lucide-react'
 import type { ChatMessage, Connection } from '@/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -88,10 +88,18 @@ export default function Chat({ connection, contact, contactName, messages, loadi
     <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-white px-4 sm:px-5">
         {onBack && <Button type="button" variant="ghost" size="icon-sm" onClick={() => { composer.current?.cancelRecording(); onBack() }} className="md:hidden" aria-label="Back to conversations"><ArrowLeft /></Button>}
-        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials(displayName)}</span>
-        <div className="min-w-0"><h2 className="truncate text-base font-semibold text-foreground">{displayName}</h2><p className="mt-0.5 truncate text-xs text-muted-foreground">+{contact}</p></div>
+        <button
+          type="button"
+          onClick={() => setProfileOpen(true)}
+          className="group flex min-w-0 items-center gap-3 rounded-lg pr-2 text-left outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal/30"
+          aria-label={`Open ${displayName} customer profile`}
+          title="Open customer profile"
+        >
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground ring-1 ring-black/[0.04] transition-transform group-hover:scale-[1.03]">{initials(displayName)}</span>
+          <span className="min-w-0 py-1"><span className="block truncate text-base font-semibold text-foreground">{displayName}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">+{contact}</span></span>
+        </button>
         <div className={`ml-auto hidden shrink-0 items-center gap-2 text-[11px] sm:flex ${disconnected ? 'text-red-700' : 'text-muted-foreground'}`}><span className={`size-1.5 rounded-full ${disconnected ? 'bg-red-500' : 'bg-primary'}`} /><span>{disconnected ? 'Disconnected' : 'WhatsApp conversation'}</span></div>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileOpen(true)} aria-label="Open customer profile" title="Customer profile"><ContactRound /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileOpen(true)} className="rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:border-teal/25 hover:bg-teal/[0.05] hover:text-teal" aria-label="Open customer profile" title="Customer profile"><UserRound strokeWidth={1.8} /></Button>
       </header>
 
       <div ref={messageViewport} onScroll={event => { if (event.currentTarget.scrollTop < 120) void loadOlder() }} className="chat-wallpaper crm-scrollbar inbox-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8">

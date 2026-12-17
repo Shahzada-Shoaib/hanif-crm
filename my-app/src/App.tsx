@@ -8,6 +8,7 @@ import { api } from './services/api'
 import type { Bootstrap, Connection, CurrentUser } from './types'
 
 const CompaniesPage = lazy(() => import('./pages/CompaniesPage'))
+const CustomerLabelsPage = lazy(() => import('./pages/CustomerLabelsPage'))
 const AccountsPage = lazy(() => import('./pages/AccountsPage'))
 const CampaignsPage = lazy(() => import('./pages/CampaignsPage'))
 const InboxPage = lazy(() => import('./pages/InboxPage'))
@@ -114,6 +115,7 @@ export default function App() {
             ? <Navigate to="/inbox" replace /> : data ? <CampaignsPage data={data} /> : <WorkspaceState error={error} />} />
         <Route path="/onboard-whatsapp" element={currentUser?.role === 'admin' ? onboarding : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
         <Route path="/companies" element={currentUser?.role === 'admin' ? companies : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
+        <Route path="/customer-labels" element={!authenticated ? <Navigate to="/login" replace /> : currentUser?.role === 'admin' ? <CustomerLabelsPage /> : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
         <Route path="/team" element={team} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

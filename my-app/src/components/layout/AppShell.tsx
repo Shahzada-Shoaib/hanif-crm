@@ -17,6 +17,7 @@ import {
   PlugZap,
   Search,
   Smartphone,
+  Tags,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -43,6 +44,7 @@ const navigation: { to: string; label: string; description: string; icon: Lucide
   { to: '/inbox', label: 'Inbox', description: 'Customer conversations', icon: Inbox, roles: ['admin', 'user'] },
   { to: '/campaigns', label: 'Campaigns', description: 'Templates and broadcasts', icon: Megaphone, roles: ['admin'] },
   { to: '/companies', label: 'Companies', description: 'Groups and assignments', icon: Building2, roles: ['admin'] },
+  { to: '/customer-labels', label: 'Types & tags', description: 'Customer labels', icon: Tags, roles: ['admin'] },
   { to: '/team', label: 'Team', description: 'Users and access', icon: UsersRound, roles: ['admin'] },
   { to: '/onboard-whatsapp', label: 'WhatsApp setup', description: 'Channels and webhooks', icon: PlugZap, roles: ['admin'] },
 ]

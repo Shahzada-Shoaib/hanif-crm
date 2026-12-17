@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import FRONTEND_ORIGINS
 from app.database import connect, disconnect
-from app.routers import auth, campaigns, companies, customers, history, media, messages, onboarding, users, webhook, workspace, workspaces
+from app.routers import auth, campaigns, companies, customer_catalog, customers, history, media, messages, onboarding, users, webhook, workspace, workspaces
 from app.services.webhook_worker import WebhookInboxWorker
 
 
@@ -38,6 +38,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(auth.registration_router)
 app.include_router(companies.router)
+app.include_router(customer_catalog.router)
 app.include_router(customers.router)
 app.include_router(users.router)
 app.include_router(workspace.router)
