@@ -39,6 +39,19 @@ export default function App() {
       .catch(cause => setError(cause.message))
   }, [authenticated])
 
+  useEffect(() => {
+    if (!authenticated) return
+    const stream = new EventSource('/api/users/events')
+    stream.addEventListener('user_settings', event => {
+      try {
+        const user = JSON.parse((event as MessageEvent).data) as CurrentUser
+        setCurrentUser(user)
+        setData(current => current ? { ...current, user } : current)
+      } catch { /* EventSource reconnects automatically if an event is malformed. */ }
+    })
+    return () => stream.close()
+  }, [authenticated])
+
   const updateConnections = useCallback((connections: Connection[]) => {
     setData(current => current ? { ...current, connections } : current)
   }, [])

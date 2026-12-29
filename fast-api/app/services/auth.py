@@ -24,6 +24,7 @@ def public_user(row: dict) -> dict:
         "workspaceId": row.get("workspace_id"),
         "createdBy": row.get("created_by"),
         "status": row.get("status", "active"),
+        "hideContactNumbers": bool(row.get("hide_contact_numbers", False)),
         "createdAt": int(row["created_at"]),
     }
 

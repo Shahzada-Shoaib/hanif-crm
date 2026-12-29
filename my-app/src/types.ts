@@ -1,7 +1,7 @@
 export type Connection={phoneNumberId:string;wabaId:string;displayPhone:string;verifiedName:string;webhookSubscribed:boolean;updatedAt:number;companyId:string|null;status?:'active'|'disconnected'}
 export type Company={id:string;name:string;createdAt:number}
 export type UserRole='super_admin'|'admin'|'user'
-export type CurrentUser={id:string;username:string;displayName:string;role:UserRole;workspaceId:string|null;companyIds?:string[];createdBy:string|null;status:'active'|'disabled';createdAt:number}
+export type CurrentUser={id:string;username:string;displayName:string;role:UserRole;workspaceId:string|null;companyIds?:string[];createdBy:string|null;status:'active'|'disabled';hideContactNumbers:boolean;createdAt:number}
 export type RegisteredTeamUser={displayName:string;username:string;status:'active'|'disabled';createdAt:number}
 export type RegisteredCompany={id:string;name:string}
 export type RegisteredAccount={id:string;ownerId:string;workspaceName:string;displayName:string;username:string;status:'active'|'disabled';createdAt:number;users:RegisteredTeamUser[];companyList:RegisteredCompany[];connections:number}

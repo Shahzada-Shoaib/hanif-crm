@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 from fastapi import HTTPException
@@ -6,6 +7,13 @@ from ..core.security import timestamp_ms
 from ..database import get_store
 from .auth import password_record, public_user, validate_password, validate_username
 from .tenancy import company_ids_for
+
+settings_subscribers: dict[str, set[asyncio.Queue]] = {}
+
+
+async def publish_user_settings(user: dict) -> None:
+    for queue in settings_subscribers.get(user["id"], set()).copy():
+        await queue.put(user)
 
 
 async def list_users(actor: dict) -> list[dict]:
@@ -77,6 +85,23 @@ async def set_user_status(actor: dict, user_id: str, status: str) -> dict:
     if status == "disabled":
         await get_store().delete("crm_sessions", {"user_id": f"eq.{user_id}"})
     return public_user(updated[0])
+
+
+async def set_contact_number_privacy(actor: dict, user_id: str, hide: bool) -> dict:
+    if actor["role"] != "admin":
+        raise HTTPException(403, "Only workspace admins can manage users.")
+    rows = await get_store().rows("crm_users", filters={"id": f"eq.{user_id}"}, limit=1)
+    if not rows or rows[0]["role"] != "user" or rows[0].get("workspace_id") != actor["workspaceId"]:
+        raise HTTPException(404, "User not found.")
+
+    updated = await get_store().update(
+        "crm_users",
+        {"hide_contact_numbers": bool(hide)},
+        {"id": f"eq.{user_id}"},
+    )
+    user = public_user(updated[0])
+    await publish_user_settings(user)
+    return user
 
 
 async def reset_user_password(actor: dict, user_id: str, value) -> None:

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import ChatComposer, { type ChatComposerHandle } from './ChatComposer'
 import CustomerProfilePanel from './CustomerProfilePanel'
+import { displayContactNumber } from '@/lib/contactPrivacy'
 
 type MediaPreview = {
   type: 'image' | 'video'
@@ -16,6 +17,7 @@ type Props = {
   connection: Connection
   contact: string
   contactName?: string
+  hideContactNumbers: boolean
   messages: ChatMessage[]
   loading?: boolean
   hasOlder?: boolean
@@ -27,7 +29,7 @@ type Props = {
 
 const messageDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-export default function Chat({ connection, contact, contactName, messages, loading, hasOlder, loadingOlder, onLoadOlder, onSent, onBack }: Props) {
+export default function Chat({ connection, contact, contactName, hideContactNumbers, messages, loading, hasOlder, loadingOlder, onLoadOlder, onSent, onBack }: Props) {
   const [mediaPreview, setMediaPreview] = useState<MediaPreview | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
   const composer = useRef<ChatComposerHandle>(null)
@@ -69,7 +71,7 @@ export default function Chat({ connection, contact, contactName, messages, loadi
     }
   }
 
-  const displayName = contactName || contact
+  const displayName = contactName || displayContactNumber(contact, hideContactNumbers)
   const disconnected = connection.status === 'disconnected'
   const today = new Date()
   const yesterday = new Date(today)
@@ -96,7 +98,7 @@ export default function Chat({ connection, contact, contactName, messages, loadi
           title="Open customer profile"
         >
           <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground ring-1 ring-black/[0.04] transition-transform group-hover:scale-[1.03]">{initials(displayName)}</span>
-          <span className="min-w-0 py-1"><span className="block truncate text-base font-semibold text-foreground">{displayName}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">+{contact}</span></span>
+          <span className="min-w-0 py-1"><span className="block truncate text-base font-semibold text-foreground">{displayName}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{displayContactNumber(contact, hideContactNumbers)}</span></span>
         </button>
         <div className={`ml-auto hidden shrink-0 items-center gap-2 text-[11px] sm:flex ${disconnected ? 'text-red-700' : 'text-muted-foreground'}`}><span className={`size-1.5 rounded-full ${disconnected ? 'bg-red-500' : 'bg-primary'}`} /><span>{disconnected ? 'Disconnected' : 'WhatsApp conversation'}</span></div>
         <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileOpen(true)} className="rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:border-teal/25 hover:bg-teal/[0.05] hover:text-teal" aria-label="Open customer profile" title="Customer profile"><UserRound strokeWidth={1.8} /></Button>
@@ -143,7 +145,7 @@ export default function Chat({ connection, contact, contactName, messages, loadi
       </DialogContent>
     </Dialog>
 
-    <CustomerProfilePanel open={profileOpen} onOpenChange={setProfileOpen} contact={contact} fallbackName={displayName} />
+    <CustomerProfilePanel open={profileOpen} onOpenChange={setProfileOpen} contact={contact} fallbackName={displayName} hideContactNumbers={hideContactNumbers} />
 
   </div>
 }

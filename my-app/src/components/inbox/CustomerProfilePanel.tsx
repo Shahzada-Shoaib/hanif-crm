@@ -9,6 +9,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/she
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api'
+import { displayContactNumber } from '@/lib/contactPrivacy'
 
 type CustomerProfile = {
   customer: {
@@ -29,8 +30,8 @@ type EditableDetails = { email: string; city: string; country: string; dateOfBir
 type CatalogItem = { id: string; name: string }
 type Catalog = { types: CatalogItem[]; tags: CatalogItem[] }
 
-export default function CustomerProfilePanel({ open, onOpenChange, contact, fallbackName }: {
-  open: boolean; onOpenChange: (open: boolean) => void; contact: string; fallbackName: string
+export default function CustomerProfilePanel({ open, onOpenChange, contact, fallbackName, hideContactNumbers }: {
+  open: boolean; onOpenChange: (open: boolean) => void; contact: string; fallbackName: string; hideContactNumbers: boolean
 }) {
   const [result, setResult] = useState<{ contact: string; profile: CustomerProfile | null; error: string }>({ contact: '', profile: null, error: '' })
   const [catalog, setCatalog] = useState<Catalog>({ types: [], tags: [] })
@@ -313,7 +314,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
 
           <header className="bg-white px-5 pt-6 pb-6 text-center">
             <Avatar name={name} src={customer.profilePictureUrl} />
-            <div className="mx-auto mt-3 max-w-md"><h2 className="truncate text-xl font-semibold text-navy">{name}</h2><p className="mt-1 truncate text-sm text-slate-500">+{primaryPhone}</p>{customer.companyName && <p className="mt-0.5 truncate text-xs text-slate-400">{customer.companyName}</p>}</div>
+            <div className="mx-auto mt-3 max-w-md"><h2 className="truncate text-xl font-semibold text-navy">{name}</h2><p className="mt-1 truncate text-sm text-slate-500">{displayContactNumber(primaryPhone, hideContactNumbers)}</p>{customer.companyName && <p className="mt-0.5 truncate text-xs text-slate-400">{customer.companyName}</p>}</div>
 
             <div className="mx-auto mt-3 flex w-full max-w-md flex-col items-center gap-2.5">
               <div className="flex flex-col items-center gap-1">
@@ -374,7 +375,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
             </div>
           </form> : <>
             {detailsStatus && <p className="mt-3 text-[10px] font-medium text-teal">{detailsStatus}</p>}
-            <dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><Detail icon={Phone} label="Phone numbers" value={customer.phones.length ? customer.phones.map(phone => `${phone.label}: +${phone.phone}`).join('\n') : `+${contact}`} /><Detail icon={Mail} label="Email" value={customer.email || 'Not added'} /><Detail icon={MapPin} label="Location" value={location || 'Not added'} /><Detail icon={CalendarDays} label="Date of birth" value={customer.dateOfBirth ? dateFormat.format(new Date(`${customer.dateOfBirth}T00:00:00`)) : 'Not added'} /><Detail icon={BriefcaseBusiness} label="ERP ID" value={customer.erpId || 'Not linked'} /><Detail icon={Package} label="Source" value={customer.source} /></dl>
+            <dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><Detail icon={Phone} label="Phone numbers" value={customer.phones.length ? customer.phones.map(phone => `${phone.label}: ${displayContactNumber(phone.phone, hideContactNumbers)}`).join('\n') : displayContactNumber(contact, hideContactNumbers)} /><Detail icon={Mail} label="Email" value={customer.email || 'Not added'} /><Detail icon={MapPin} label="Location" value={location || 'Not added'} /><Detail icon={CalendarDays} label="Date of birth" value={customer.dateOfBirth ? dateFormat.format(new Date(`${customer.dateOfBirth}T00:00:00`)) : 'Not added'} /><Detail icon={BriefcaseBusiness} label="ERP ID" value={customer.erpId || 'Not linked'} /><Detail icon={Package} label="Source" value={customer.source} /></dl>
           </>}
         </section>
 

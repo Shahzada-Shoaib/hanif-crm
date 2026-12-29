@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { displayContactNumber } from '@/lib/contactPrivacy'
 import Chat from './Chat'
 
 type ConversationPage = { conversations: Conversation[]; nextCursor: string | null }
@@ -18,7 +19,7 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
   return [...messages.values()].sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id))
 }
 
-export default function NumberInbox({ connection }: { connection: Connection }) {
+export default function NumberInbox({ connection, hideContactNumbers }: { connection: Connection; hideContactNumbers: boolean }) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [conversationCursor, setConversationCursor] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -300,7 +301,7 @@ export default function NumberInbox({ connection }: { connection: Connection }) 
           {!loading && !conversations.length && <div className="grid min-h-72 place-items-center px-5 text-center"><div><span className="mx-auto grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground"><MessageSquareText className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">{search ? 'No matching conversations' : 'Your inbox is ready'}</p><p className="mt-1 text-xs leading-5 text-slate-500">{search ? 'The complete conversation history was searched.' : 'Incoming customer messages will appear here.'}</p></div></div>}
           <div className="space-y-1">{conversations.map(conversation => {
             const { contactId: contact, lastMessage: last } = conversation
-            const name = conversation.contactName || contact
+            const name = conversation.contactName || displayContactNumber(contact, hideContactNumbers)
             const selected = selectedContact === contact
             return <button type="button" key={contact} aria-pressed={selected} onClick={() => selectContact(contact)} className={cn('flex min-h-16 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary', selected ? 'bg-accent' : 'hover:bg-muted', bumpedContact === contact && 'bg-accent')}>
               <span aria-hidden="true" className={cn('grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold', selected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground')}>{initials(name)}</span>
@@ -321,7 +322,7 @@ export default function NumberInbox({ connection }: { connection: Connection }) 
       </aside>
 
       <div className={cn('min-h-0 min-w-0', mobileChat ? 'flex' : 'hidden md:flex')}>
-        {selectedContact ? <Chat connection={connection} contact={selectedContact} contactName={activeConversation?.contactName} messages={messages} loading={loadingMessages} hasOlder={Boolean(messageCursor)} loadingOlder={loadingOlderMessages} onLoadOlder={loadOlderMessages} onSent={message => applyLiveMessage(message, false)} onBack={() => setMobileChat(false)} /> : <div className="chat-wallpaper grid min-h-0 flex-1 place-items-center p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-xl border border-border bg-white text-teal shadow-sm"><UserRound className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">Choose a conversation</p><p className="mt-1 text-xs text-muted-foreground">Select a customer thread or open a new number.</p></div></div>}
+        {selectedContact ? <Chat connection={connection} contact={selectedContact} contactName={activeConversation?.contactName} hideContactNumbers={hideContactNumbers} messages={messages} loading={loadingMessages} hasOlder={Boolean(messageCursor)} loadingOlder={loadingOlderMessages} onLoadOlder={loadOlderMessages} onSent={message => applyLiveMessage(message, false)} onBack={() => setMobileChat(false)} /> : <div className="chat-wallpaper grid min-h-0 flex-1 place-items-center p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-xl border border-border bg-white text-teal shadow-sm"><UserRound className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">Choose a conversation</p><p className="mt-1 text-xs text-muted-foreground">Select a customer thread or open a new number.</p></div></div>}
       </div>
     </div>
   </div>
