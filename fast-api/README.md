@@ -13,7 +13,19 @@ python -m uvicorn main:app --reload --port 8000
 
 ## Database migrations
 
-The imported database must contain the complete schema and functions from the Supabase dump. For a database missing later changes, run the SQL files in `migrations/` in numeric order using pgAdmin's Query Tool or `psql`. Migration `003_conversations_and_pagination.sql` is additive: it backfills persistent conversation summaries, adds cursor-pagination indexes and installs the functions used by the inbox. Migration `005_message_revisions.sql` preserves original message bodies while recording WhatsApp edits and deletions. Migration `006_message_reactions.sql` stores message reactions, `007_multi_tenant_users.sql` adds database-backed accounts and sessions, `008_simple_saas_workspaces.sql` separates SaaS workspaces from companies with per-user company access, and `009_onboarding_intent.sql` safely binds hosted onboarding to the selected company.
+The imported database must contain the complete schema and functions from the Supabase dump. On API or worker startup, the backend applies new numbered SQL files from `migrations/` and records them in `public.crm_schema_migrations`. Each migration runs once in numeric order; applied migration files must not be edited.
+
+Existing databases need a one-time baseline because they have no migration history yet. First verify which migration files are already reflected in the VPS database and take a backup. For a VPS using this Docker Compose setup, run the following from the repository root, replacing `VERSION` with the last verified migration number:
+
+```sh
+docker compose build backend
+docker compose run --rm backend python migrate.py --baseline VERSION
+docker compose up -d --build backend
+```
+
+Baseline records history only; it does not execute SQL. Do not guess the version. After baseline, new migrations run automatically on API and worker startup.
+
+Migration `003_conversations_and_pagination.sql` backfills persistent conversation summaries, adds cursor-pagination indexes and installs the functions used by the inbox. Migration `005_message_revisions.sql` preserves original message bodies while recording WhatsApp edits and deletions. Migration `006_message_reactions.sql` stores message reactions, `007_multi_tenant_users.sql` adds database-backed accounts and sessions, `008_simple_saas_workspaces.sql` separates SaaS workspaces from companies with per-user company access, and `009_onboarding_intent.sql` safely binds hosted onboarding to the selected company.
 
 Do not deploy the backend before all matching migrations have completed successfully. On the first login after migration 007, the configured `CRM_ADMIN_USERNAME` (default `admin`) and `CRM_ADMIN_PASSWORD` create the initial super-admin account.
 
@@ -27,7 +39,7 @@ The API includes tenant-scoped user sessions, companies, connections, inbox mess
 
 ## WhatsApp campaigns
 
-Apply `migrations/010_campaigns.sql`, `migrations/011_campaign_report_metadata.sql`, and `migrations/013_campaign_delivery_engine.sql` before deploying this version. Existing broadcasts use their template name as the display name when no custom name was saved.
+Migrations `010_campaigns.sql`, `011_campaign_report_metadata.sql`, and `013_campaign_delivery_engine.sql` are applied automatically on startup if not already recorded. Existing broadcasts use their template name as the display name when no custom name was saved.
 
 Campaign delivery is intentionally not run inside the web API process. Production needs two independently scalable services from the same image:
 

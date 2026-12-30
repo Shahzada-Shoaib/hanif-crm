@@ -3,6 +3,7 @@ import re
 import asyncpg
 
 from .core.config import required, setting
+from .db_migrations import run_migrations
 
 
 def _name(value: str) -> str:
@@ -145,7 +146,9 @@ async def connect():
         maximum = max(minimum, int(setting("DATABASE_POOL_MAX", default="30")))
     except ValueError as error:
         raise RuntimeError("DATABASE_POOL_MIN and DATABASE_POOL_MAX must be integers.") from error
-    pool = await asyncpg.create_pool(required("DATABASE_URL"), min_size=minimum, max_size=maximum)
+    database_url = required("DATABASE_URL")
+    await run_migrations(database_url)
+    pool = await asyncpg.create_pool(database_url, min_size=minimum, max_size=maximum)
     store = PostgresStore(pool)
 
 
