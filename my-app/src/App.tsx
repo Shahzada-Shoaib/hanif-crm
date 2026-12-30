@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import './App.css'
+import { RemindersPage } from './components/Reminders'
 import AppShell from './components/layout/AppShell'
 import { Skeleton } from './components/ui/skeleton'
 import { api } from './services/api'
@@ -129,6 +130,9 @@ export default function App() {
         <Route path="/onboard-whatsapp" element={currentUser?.role === 'admin' ? onboarding : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
         <Route path="/companies" element={currentUser?.role === 'admin' ? companies : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
         <Route path="/customer-labels" element={!authenticated ? <Navigate to="/login" replace /> : currentUser?.role === 'admin' ? <CustomerLabelsPage /> : <Navigate to={currentUser?.role === 'super_admin' ? '/accounts' : '/inbox'} replace />} />
+        <Route path="/reminders" element={currentUser?.role === 'admin'
+          ? data ? <RemindersPage /> : <WorkspaceState error={error} />
+          : <Navigate to="/inbox" replace />} />
         <Route path="/team" element={team} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

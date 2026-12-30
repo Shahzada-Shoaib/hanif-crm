@@ -19,17 +19,17 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
   return [...messages.values()].sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id))
 }
 
-export default function NumberInbox({ connection, hideContactNumbers }: { connection: Connection; hideContactNumbers: boolean }) {
+export default function NumberInbox({ connection, hideContactNumbers, initialContact }: { initialContact: string; connection: Connection; hideContactNumbers: boolean }) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [conversationCursor, setConversationCursor] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [messageCursor, setMessageCursor] = useState<string | null>(null)
-  const [selectedContact, setSelectedContact] = useState('')
+  const [selectedContact, setSelectedContact] = useState(initialContact)
   const [recipient, setRecipient] = useState('')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [composerOpen, setComposerOpen] = useState(false)
-  const [mobileChat, setMobileChat] = useState(false)
+  const [mobileChat, setMobileChat] = useState(!!initialContact)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingMoreConversations, setLoadingMoreConversations] = useState(false)
@@ -37,7 +37,7 @@ export default function NumberInbox({ connection, hideContactNumbers }: { connec
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false)
   const [bumpedContact, setBumpedContact] = useState('')
   const [refreshVersion, setRefreshVersion] = useState(0)
-  const selectedContactRef = useRef('')
+  const selectedContactRef = useRef(initialContact)
   const knownMessageIds = useRef(new Set<string>())
   const activeSearchRef = useRef('')
   const audioContext = useRef<AudioContext | null>(null)

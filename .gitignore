@@ -24,6 +24,8 @@ backups/
 !fast-api/migrations/012_preserve_deleted_contact_names.sql
 !fast-api/migrations/014_customers.sql
 !fast-api/migrations/016_user_contact_privacy.sql
+!fast-api/migrations/017_follow_up_reminders.sql
+!fast-api/migrations/018_reminder_completion.sql
 *.backup
 
 # IDE/OS

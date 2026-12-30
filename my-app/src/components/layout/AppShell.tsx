@@ -1,6 +1,8 @@
+import { ReminderBell, ReminderProvider } from '@/components/Reminders'
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
+  AlarmClock,
   Building2,
   Check,
   ChevronDown,
@@ -42,6 +44,7 @@ import { Brand, BrandMark } from './Brand'
 const navigation: { to: string; label: string; description: string; icon: LucideIcon; roles?: UserRole[] }[] = [
   { to: '/accounts', label: 'Accounts', description: 'Registered workspaces', icon: LayoutDashboard, roles: ['super_admin'] },
   { to: '/inbox', label: 'Inbox', description: 'Customer conversations', icon: Inbox, roles: ['admin', 'user'] },
+  { to: '/reminders', label: 'Reminders', description: 'Team follow-ups', icon: AlarmClock, roles: ['admin'] },
   { to: '/campaigns', label: 'Campaigns', description: 'Templates and broadcasts', icon: Megaphone, roles: ['admin'] },
   { to: '/companies', label: 'Companies', description: 'Groups and assignments', icon: Building2, roles: ['admin'] },
   { to: '/customer-labels', label: 'Types & tags', description: 'Customer labels', icon: Tags, roles: ['admin'] },
@@ -106,7 +109,14 @@ export default function AppShell({ children, user, onLogout, inboxHeader }: { ch
   const allowedNavigation = navigation.filter(item => !item.roles || (user && item.roles.includes(user.role)))
   const current = allowedNavigation.find(item => item.to === pathname)
 
-  return <div className="min-h-screen bg-background lg:flex">
+  return <ReminderProvider key={user?.id} settings={user && inboxHeader ? {
+    user, connections: inboxHeader.connections, phoneNumberId: inboxHeader.phoneNumberId,
+    selectInbox: id => {
+      inboxHeader.onCompanyChange('all')
+      inboxHeader.onPhoneNumberChange(id)
+    },
+  } : undefined}>
+  <div className="min-h-screen bg-background lg:flex">
     <aside className={cn('sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex', collapsed ? 'w-[76px]' : 'w-[248px]')}>
       <div className={cn('flex h-16 shrink-0 items-center border-b border-sidebar-border px-4', collapsed ? 'justify-center' : 'justify-between')}>
         {collapsed ? <BrandMark /> : <Brand />}
@@ -147,6 +157,7 @@ export default function AppShell({ children, user, onLogout, inboxHeader }: { ch
           <span className="text-xs font-medium text-muted-foreground">Hanif CRM</span><span className="text-muted-foreground">/</span><span className="truncate text-xs font-semibold text-foreground">{current?.label || 'Workspace'}</span>
         </div>
         {pathname === '/inbox' && inboxHeader && <InboxHeaderControls config={inboxHeader} />}
+        <ReminderBell />
         <div className={cn('ml-auto flex min-w-0 items-center gap-2', pathname === '/inbox' && 'max-sm:hidden')}>
           {pathname !== '/inbox' && <Button variant="ghost" size="sm" className="hidden text-slate-500 sm:inline-flex"><CircleHelp /> Help</Button>}
           {pathname !== '/inbox' && <span className="hidden h-5 w-px bg-border sm:block" />}
@@ -159,6 +170,7 @@ export default function AppShell({ children, user, onLogout, inboxHeader }: { ch
       <main className="min-h-0 flex-1">{children}</main>
     </div>
   </div>
+  </ReminderProvider>
 }
 
 function InboxHeaderControls({ config }: { config: InboxHeader }) {

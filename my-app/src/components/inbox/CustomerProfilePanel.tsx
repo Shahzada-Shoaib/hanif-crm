@@ -1,3 +1,4 @@
+import { ReminderBell } from '@/components/Reminders'
 import { useEffect, useState } from 'react'
 import {
   BarChart3, BriefcaseBusiness, CalendarDays, Check, ChevronDown, LoaderCircle, Mail, MapPin,
@@ -288,6 +289,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-white px-4">
         <SheetClose asChild><button type="button" className="grid size-9 place-items-center rounded-full text-slate-600 outline-none transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-teal/30" aria-label="Close customer profile"><X className="size-5" /></button></SheetClose>
         <SheetTitle className="text-sm font-semibold text-navy">Customer profile</SheetTitle>
+        <div className="ml-auto"><ReminderBell contact={contact} /></div>
       </header>
       {loading ? <div className="min-h-0 flex-1 overflow-y-auto"><PanelSkeleton /></div> : error ? <div className="grid min-h-0 flex-1 place-items-center p-8 text-center"><div><UserRound className="mx-auto size-9 text-slate-300" /><p className="mt-3 text-sm font-semibold text-navy">Profile unavailable</p><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{error}</p></div></div> : customer && profile ? <div className="crm-scrollbar min-h-0 flex-1 overflow-y-auto bg-white">
         <div className="relative border-b border-border bg-white">
