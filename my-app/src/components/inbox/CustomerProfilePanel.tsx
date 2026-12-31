@@ -1,3 +1,5 @@
+import { toast } from 'sonner'
+import { CustomerTypeIcon, type TypeBadge } from '@/components/CustomerTypeIcon'
 import { ReminderBell } from '@/components/Reminders'
 import { useEffect, useState } from 'react'
 import {
@@ -29,9 +31,10 @@ const dateFormat = new Intl.DateTimeFormat('en-PK', { day: 'numeric', month: 'sh
 const NO_CUSTOMER_TYPE = '__none__'
 type EditableDetails = { email: string; city: string; country: string; dateOfBirth: string }
 type CatalogItem = { id: string; name: string }
-type Catalog = { types: CatalogItem[]; tags: CatalogItem[] }
+type Catalog = { types: (CatalogItem & TypeBadge)[]; tags: CatalogItem[] }
 
-export default function CustomerProfilePanel({ open, onOpenChange, contact, fallbackName, hideContactNumbers }: {
+export default function CustomerProfilePanel({ onTypeChange, open, onOpenChange, contact, fallbackName, hideContactNumbers }: {
+  onTypeChange: () => void
   open: boolean; onOpenChange: (open: boolean) => void; contact: string; fallbackName: string; hideContactNumbers: boolean
 }) {
   const [result, setResult] = useState<{ contact: string; profile: CustomerProfile | null; error: string }>({ contact: '', profile: null, error: '' })
@@ -61,7 +64,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
       .catch(cause => { if (cause.name !== 'AbortError') setResult({ contact, profile: null, error: cause instanceof Error ? cause.message : 'Could not load customer profile.' }) })
     api<Catalog>('/api/customer-catalog', { signal: controller.signal })
       .then(setCatalog)
-      .catch(() => { /* catalog optional for read-only view */ })
+      .catch(cause => { if (!controller.signal.aborted) toast.error(cause.message) })
     return () => controller.abort()
   }, [contact, open])
 
@@ -87,50 +90,19 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
     onOpenChange(nextOpen)
   }
 
-  const persistCustomer = async (patch: {
-    customerType: string
-    tags: string[]
-    email?: string | null
-    city?: string | null
-    country?: string | null
-    dateOfBirth?: string | null
-    notes?: string | null
-  }) => {
+  type ProfilePatch = Partial<Pick<CustomerProfile['customer'],
+    'customerType' | 'tags' | 'email' | 'city' | 'country' | 'dateOfBirth' | 'notes'>>
+
+  async function persistCustomer(patch: ProfilePatch) {
     if (!customer) return
-    await api(`/api/customers/${customer.id}`, {
-      method: 'PUT',
+    const saved = await api<ProfilePatch>('/api/customers/' + customer.id, {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: customer.name,
-        profilePictureUrl: customer.profilePictureUrl,
-        phones: customer.phones.map(phone => ({ phone: phone.phone, label: phone.label })),
-        email: patch.email !== undefined ? patch.email : customer.email,
-        city: patch.city !== undefined ? patch.city : customer.city,
-        country: patch.country !== undefined ? patch.country : customer.country,
-        dateOfBirth: patch.dateOfBirth !== undefined ? patch.dateOfBirth : customer.dateOfBirth,
-        companyName: customer.companyName,
-        customerType: patch.customerType,
-        tags: patch.tags,
-        notes: patch.notes !== undefined ? patch.notes : customer.notes,
-        erpId: customer.erpId,
-        source: customer.source,
-      }),
+      body: JSON.stringify(patch),
     })
-    setResult(current => current.profile ? {
+    setResult(current => current.profile?.customer.id === customer.id ? {
       ...current,
-      profile: {
-        ...current.profile,
-        customer: {
-          ...current.profile.customer,
-          customerType: patch.customerType,
-          tags: patch.tags,
-          ...(patch.email !== undefined ? { email: patch.email } : {}),
-          ...(patch.city !== undefined ? { city: patch.city } : {}),
-          ...(patch.country !== undefined ? { country: patch.country } : {}),
-          ...(patch.dateOfBirth !== undefined ? { dateOfBirth: patch.dateOfBirth } : {}),
-          ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
-        },
-      },
+      profile: { ...current.profile, customer: { ...current.profile.customer, ...saved } },
     } : current)
   }
 
@@ -153,9 +125,10 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
     if (!customer || savingType || value === (customer.customerType || '')) return
     setSavingType(true)
     try {
-      await persistCustomer({ customerType: value, tags: customer.tags })
-    } catch {
-      /* keep previous type in UI via customer state */
+      await persistCustomer({ customerType: value })
+      onTypeChange()
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Could not update customer type.')
     } finally {
       setSavingType(false)
     }
@@ -209,7 +182,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
     setSavingTags(true)
     setTagsStatus('')
     try {
-      await persistCustomer({ customerType: customer.customerType, tags: draftTags })
+      await persistCustomer({ tags: draftTags })
       setTagsOpen(false)
     } catch (cause) {
       setTagsStatus(cause instanceof Error ? cause.message : 'Could not save tags.')
@@ -244,7 +217,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
     setNotesStatus('')
     const notes = notesDraft.trim() || null
     try {
-      await persistCustomer({ customerType: customer.customerType, tags: customer.tags, notes })
+      await persistCustomer({ notes })
       setEditingNotes(false)
     } catch (cause) {
       setNotesStatus(cause instanceof Error ? cause.message : 'Could not save notes.')
@@ -265,11 +238,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
       dateOfBirth: details.dateOfBirth || null,
     }
     try {
-      await persistCustomer({
-        customerType: customer.customerType,
-        tags: customer.tags,
-        ...updatedDetails,
-      })
+      await persistCustomer(updatedDetails)
       setEditingDetails(false)
       setDetailsStatus('Customer details saved')
     } catch (cause) {
@@ -331,7 +300,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, contact, fall
                   </SelectTrigger>
                   <SelectContent align="center" className="min-w-[12rem]">
                     <SelectItem value={NO_CUSTOMER_TYPE} className="text-xs text-slate-500">None</SelectItem>
-                    {typeOptions.map(option => <SelectItem key={option} value={option} className="text-xs">{option}</SelectItem>)}
+                    {typeOptions.map(option => <SelectItem key={option} value={option} className="text-xs"><CustomerTypeIcon badge={catalog.types.find(t => t.name === option)} /> {option}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

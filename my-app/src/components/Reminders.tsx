@@ -1,3 +1,4 @@
+import { useChime } from '@/lib/useChime'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -62,30 +63,7 @@ export function ReminderProvider({ children, settings }: { children: ReactNode; 
   const [items, setItems] = useState<Reminder[]>([])
   const [error, setError] = useState('')
   const [alertId, setAlertId] = useState('')
-  const audio = useRef<AudioContext | null>(null)
-  const pendingSound = useRef(false)
-
-  const chime = useCallback(() => {
-    const ctx = audio.current
-    if (!ctx || ctx.state !== 'running') {
-      pendingSound.current = true
-      return
-    }
-    pendingSound.current = false
-    for (const [frequency, delay] of [[784, 0], [1046, 0.18]]) {
-      const start = ctx.currentTime + delay
-      const tone = ctx.createOscillator()
-      const volume = ctx.createGain()
-      tone.frequency.value = frequency
-      volume.gain.setValueAtTime(0, start)
-      volume.gain.linearRampToValueAtTime(0.16, start + 0.015)
-      volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.62)
-      tone.connect(volume).connect(ctx.destination)
-      tone.start(start)
-      tone.stop(start + 0.63)
-    }
-  }, [])
-
+  const { play: chime, pending: pendingSound } = useChime('reminder')
   const previousAlerts = useRef(new Set<string>())
   const request = useRef<AbortController | null>(null)
   const enabled = !!settings && settings.user.role !== 'super_admin'
@@ -105,32 +83,19 @@ export function ReminderProvider({ children, settings }: { children: ReactNode; 
         chime()
       } else if (!alerts.length) pendingSound.current = false
     }).catch(err => { if (!controller.signal.aborted) setError(err.message) })
-  }, [chime])
+  }, [chime, pendingSound])
 
   useEffect(() => {
     if (!enabled) return
-    function unlock() {
-      if (!window.AudioContext || audio.current?.state === 'running') return
-      audio.current ??= new AudioContext()
-      void audio.current.resume().then(() => {
-        if (pendingSound.current) chime()
-      }).catch(() => toast.error('Allow audio in your browser to hear reminders.'))
-    }
-    window.addEventListener('click', unlock, true)
-    window.addEventListener('keydown', unlock, true)
     refresh()
     const timer = window.setInterval(refresh, 30000)
     window.addEventListener('focus', refresh)
     return () => {
-      window.removeEventListener('click', unlock, true)
-      window.removeEventListener('keydown', unlock, true)
-      void audio.current?.close()
-      audio.current = null
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
       request.current?.abort()
     }
-  }, [enabled, refresh, chime])
+  }, [enabled, refresh])
 
   function openChat(r: Reminder) {
     setAlertId('')
@@ -275,7 +240,11 @@ function ReminderForm({ contact, onSaved }: { contact?: string; onSaved: () => v
       </form>
 }
 
-const tabs = ['All', 'Pending', 'Completed'] as const
+const tabs = ['All', 'Pending', 'Upcoming', 'Completed'] as const
+
+function status(r: Reminder) {
+  return r.completed ? 'Completed' : r.due ? 'Pending' : 'Upcoming'
+}
 
 export function RemindersPage() {
   const ctx = useContext(Context)
@@ -283,9 +252,10 @@ export function RemindersPage() {
   const [tab, setTab] = useState<typeof tabs[number]>('All')
   if (!ctx || ctx.user.role !== 'admin') return null
   const { items, user, connections, error, openChat, minimize } = ctx
-  const pending = items.filter(r => !r.completed)
-  const completed = items.filter(r => r.completed).reverse()
-  const groups = { All: [...pending, ...completed], Pending: pending, Completed: completed }
+  const pending = items.filter(r => status(r) === 'Pending')
+  const upcoming = items.filter(r => status(r) === 'Upcoming')
+  const completed = items.filter(r => status(r) === 'Completed').reverse()
+  const groups = { All: [...pending, ...upcoming, ...completed], Pending: pending, Upcoming: upcoming, Completed: completed }
   const rows = groups[tab]
 
   return <section className="mx-auto max-w-6xl px-4 py-6 sm:p-8">
@@ -306,9 +276,9 @@ export function RemindersPage() {
       </DialogContent>
     </Dialog>
     {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
-    <div className="mb-4 flex gap-1 border-b" role="group" aria-label="Filter reminders">
+    <div className="mb-4 flex flex-wrap gap-1 border-b" role="group" aria-label="Filter reminders">
       {tabs.map(label => <button key={label} aria-pressed={tab === label}
-        onClick={() => setTab(label)} className={'border-b-2 px-2 py-2 text-xs font-medium sm:px-4 sm:text-sm ' + (tab === label ? 'border-teal text-teal' : 'border-transparent text-slate-500')}>
+        onClick={() => setTab(label)} className={'border-b-2 px-1 py-2 text-[11px] font-medium sm:px-4 sm:text-sm ' + (tab === label ? 'border-teal text-teal' : 'border-transparent text-slate-500')}>
         {label} ({groups[label].length})
       </button>)}
     </div>
@@ -325,11 +295,11 @@ export function RemindersPage() {
         <p className="col-span-2 min-w-0 break-words text-xs text-slate-600 md:col-auto md:text-sm"><span className="font-medium md:hidden">Created by </span>{r.creator} <span className="text-xs text-slate-500">({r.creatorRole === 'admin' ? 'Admin' : 'User'})</span></p>
         <p className="col-span-2 min-w-0 break-words text-xs text-slate-600 md:col-auto md:text-sm"><span className="font-medium md:hidden">Notify to </span>{r.notifyTo?.join(', ') || 'None'}</p>
         <time dateTime={r.dueAt} className="col-span-2 text-xs text-slate-600 md:col-auto">{formatTime(r.dueAt)}</time>
-        <span className={'col-start-2 row-start-1 w-fit rounded-full px-2.5 py-1 text-xs font-semibold md:col-auto md:row-auto ' + (r.completed ? 'bg-emerald-100 text-emerald-900' : r.due ? 'bg-orange-100 text-orange-900' : 'bg-slate-100 text-slate-700')}>{r.completed ? 'Completed' : r.due ? 'Due now' : 'Upcoming'}</span>
+        <span className={'col-start-2 row-start-1 w-fit rounded-full px-2.5 py-1 text-xs font-semibold md:col-auto md:row-auto ' + (r.completed ? 'bg-emerald-100 text-emerald-900' : r.due ? 'bg-orange-100 text-orange-900' : 'bg-slate-100 text-slate-700')}>{status(r)}</span>
         <div className="col-span-full flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600">
           {r.progress?.map((person, i) => <span key={i} className="break-words">
             {person.name} <strong className={person.completedAt ? 'text-emerald-700' : 'text-slate-500'}>
-              {person.completedAt ? 'Completed ' + formatTime(person.completedAt) : 'Pending'}
+              {person.completedAt ? 'Completed ' + formatTime(person.completedAt) : status(r)}
             </strong>
           </span>)}
           {r.canComplete && <ReminderAction id={r.id} action="complete" />}

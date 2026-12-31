@@ -1,3 +1,5 @@
+import { useChime } from '@/lib/useChime'
+import { CustomerTypeIcon, type TypeBadge } from '@/components/CustomerTypeIcon'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LoaderCircle, MessageSquareText, Plus, Search, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -40,7 +42,7 @@ export default function NumberInbox({ connection, hideContactNumbers, initialCon
   const selectedContactRef = useRef(initialContact)
   const knownMessageIds = useRef(new Set<string>())
   const activeSearchRef = useRef('')
-  const audioContext = useRef<AudioContext | null>(null)
+  const { play: playNotificationSound } = useChime('message')
   const bumpTimer = useRef<number | undefined>(undefined)
 
   const merge = useCallback((items: ChatMessage[]) => {
@@ -65,46 +67,7 @@ export default function NumberInbox({ connection, hideContactNumbers, initialCon
     return () => window.clearTimeout(timer)
   }, [query, search])
 
-  const playNotificationSound = useCallback(() => {
-    const context = audioContext.current
-    if (!context) return
-    function play() {
-      if (!context || context.state !== 'running') return
-      const start = context.currentTime
-      const gain = context.createGain()
-      gain.gain.setValueAtTime(0.0001, start)
-      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.015)
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28)
-      gain.connect(context.destination)
-      for (const [frequency, delay] of [[660, 0], [880, 0.11]] as const) {
-        const tone = context.createOscillator()
-        tone.type = 'sine'
-        tone.frequency.setValueAtTime(frequency, start + delay)
-        tone.connect(gain)
-        tone.start(start + delay)
-        tone.stop(start + delay + 0.16)
-      }
-    }
-    if (context.state === 'suspended') void context.resume().then(play)
-    else play()
-  }, [])
-
-  useEffect(() => {
-    function unlockNotificationSound() {
-      audioContext.current ??= new AudioContext()
-      if (audioContext.current.state === 'suspended') void audioContext.current.resume()
-    }
-    window.addEventListener('pointerdown', unlockNotificationSound, { once: true })
-    window.addEventListener('keydown', unlockNotificationSound, { once: true })
-    return () => {
-      window.removeEventListener('pointerdown', unlockNotificationSound)
-      window.removeEventListener('keydown', unlockNotificationSound)
-      if (bumpTimer.current) window.clearTimeout(bumpTimer.current)
-      const context = audioContext.current
-      audioContext.current = null
-      if (context) void context.close()
-    }
-  }, [])
+  useEffect(() => () => window.clearTimeout(bumpTimer.current), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -275,6 +238,26 @@ export default function NumberInbox({ connection, hideContactNumbers, initialCon
     if (conversation) markRead(conversation)
   }
 
+  const [badges, setBadges] = useState<Record<string, TypeBadge>>({})
+  const [badgeVersion, setBadgeVersion] = useState(0)
+  const phones = useMemo(() => {
+    const contacts = new Set(conversations.map(c => c.contactId))
+    if (selectedContact) contacts.add(selectedContact)
+    return JSON.stringify([...contacts].sort())
+  }, [conversations, selectedContact])
+  useEffect(() => {
+    if (phones === '[]') return
+    const controller = new AbortController()
+    api<(TypeBadge & { phones: string[] })[]>('/api/customer-catalog/badges', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: phones, signal: controller.signal,
+    }).then(types => {
+      const lookup: Record<string, TypeBadge> = {}
+      for (const type of types) for (const phone of type.phones) lookup[phone] = type
+      setBadges(lookup)
+    }).catch(err => { if (!controller.signal.aborted) toast.error(err.message) })
+    return () => controller.abort()
+  }, [phones, badgeVersion, refreshVersion])
+
   const activeConversation = useMemo(() => conversations.find(item => item.contactId === selectedContact), [conversations, selectedContact])
 
   return <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -307,7 +290,10 @@ export default function NumberInbox({ connection, hideContactNumbers, initialCon
               <span aria-hidden="true" className={cn('grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold', selected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground')}>{initials(name)}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
-                  <span className={cn('truncate text-sm text-foreground', conversation.unreadCount ? 'font-semibold' : 'font-medium')}>{name}</span>
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span className={cn('truncate text-sm text-foreground', conversation.unreadCount ? 'font-semibold' : 'font-medium')}>{name}</span>
+                    <CustomerTypeIcon badge={badges[contact]} />
+                  </span>
                   <time className={cn('shrink-0 text-[11px] tabular-nums', conversation.unreadCount ? 'font-semibold text-primary' : 'text-muted-foreground')}>{formatListTime(last.timestamp)}</time>
                 </span>
                 <span className="mt-0.5 flex items-center gap-2">
@@ -322,7 +308,7 @@ export default function NumberInbox({ connection, hideContactNumbers, initialCon
       </aside>
 
       <div className={cn('min-h-0 min-w-0', mobileChat ? 'flex' : 'hidden md:flex')}>
-        {selectedContact ? <Chat connection={connection} contact={selectedContact} contactName={activeConversation?.contactName} hideContactNumbers={hideContactNumbers} messages={messages} loading={loadingMessages} hasOlder={Boolean(messageCursor)} loadingOlder={loadingOlderMessages} onLoadOlder={loadOlderMessages} onSent={message => applyLiveMessage(message, false)} onBack={() => setMobileChat(false)} /> : <div className="chat-wallpaper grid min-h-0 flex-1 place-items-center p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-xl border border-border bg-white text-teal shadow-sm"><UserRound className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">Choose a conversation</p><p className="mt-1 text-xs text-muted-foreground">Select a customer thread or open a new number.</p></div></div>}
+        {selectedContact ? <Chat badge={badges[selectedContact]} onTypeChange={() => setBadgeVersion(v => v + 1)} connection={connection} contact={selectedContact} contactName={activeConversation?.contactName} hideContactNumbers={hideContactNumbers} messages={messages} loading={loadingMessages} hasOlder={Boolean(messageCursor)} loadingOlder={loadingOlderMessages} onLoadOlder={loadOlderMessages} onSent={message => applyLiveMessage(message, false)} onBack={() => setMobileChat(false)} /> : <div className="chat-wallpaper grid min-h-0 flex-1 place-items-center p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-xl border border-border bg-white text-teal shadow-sm"><UserRound className="size-5" /></span><p className="mt-3 text-sm font-semibold text-navy">Choose a conversation</p><p className="mt-1 text-xs text-muted-foreground">Select a customer thread or open a new number.</p></div></div>}
       </div>
     </div>
   </div>

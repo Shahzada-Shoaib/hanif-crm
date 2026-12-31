@@ -1,3 +1,4 @@
+import { CustomerTypeIcon, type TypeBadge } from '@/components/CustomerTypeIcon'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowLeft, Check, CheckCheck, Download, FileText, LoaderCircle, MessageSquareOff, MessageSquareText, PencilLine, Play, UserRound } from 'lucide-react'
 import type { ChatMessage, Connection } from '@/types'
@@ -16,6 +17,8 @@ type MediaPreview = {
 type Props = {
   connection: Connection
   contact: string
+  badge?: TypeBadge
+  onTypeChange: () => void
   contactName?: string
   hideContactNumbers: boolean
   messages: ChatMessage[]
@@ -29,7 +32,7 @@ type Props = {
 
 const messageDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-export default function Chat({ connection, contact, contactName, hideContactNumbers, messages, loading, hasOlder, loadingOlder, onLoadOlder, onSent, onBack }: Props) {
+export default function Chat({ badge, onTypeChange, connection, contact, contactName, hideContactNumbers, messages, loading, hasOlder, loadingOlder, onLoadOlder, onSent, onBack }: Props) {
   const [mediaPreview, setMediaPreview] = useState<MediaPreview | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
   const composer = useRef<ChatComposerHandle>(null)
@@ -98,7 +101,7 @@ export default function Chat({ connection, contact, contactName, hideContactNumb
           title="Open customer profile"
         >
           <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground ring-1 ring-black/[0.04] transition-transform group-hover:scale-[1.03]">{initials(displayName)}</span>
-          <span className="min-w-0 py-1"><span className="block truncate text-base font-semibold text-foreground">{displayName}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{displayContactNumber(contact, hideContactNumbers)}</span></span>
+          <span className="min-w-0 py-1"><span className="flex items-center gap-1.5"><span className="truncate text-base font-semibold text-foreground">{displayName}</span><CustomerTypeIcon badge={badge} /></span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{displayContactNumber(contact, hideContactNumbers)}</span></span>
         </button>
         <div className={`ml-auto hidden shrink-0 items-center gap-2 text-[11px] sm:flex ${disconnected ? 'text-red-700' : 'text-muted-foreground'}`}><span className={`size-1.5 rounded-full ${disconnected ? 'bg-red-500' : 'bg-primary'}`} /><span>{disconnected ? 'Disconnected' : 'WhatsApp conversation'}</span></div>
         <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileOpen(true)} className="rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:border-teal/25 hover:bg-teal/[0.05] hover:text-teal" aria-label="Open customer profile" title="Customer profile"><UserRound strokeWidth={1.8} /></Button>
@@ -145,7 +148,7 @@ export default function Chat({ connection, contact, contactName, hideContactNumb
       </DialogContent>
     </Dialog>
 
-    <CustomerProfilePanel open={profileOpen} onOpenChange={setProfileOpen} contact={contact} fallbackName={displayName} hideContactNumbers={hideContactNumbers} />
+    <CustomerProfilePanel onTypeChange={onTypeChange} open={profileOpen} onOpenChange={setProfileOpen} contact={contact} fallbackName={displayName} hideContactNumbers={hideContactNumbers} />
 
   </div>
 }

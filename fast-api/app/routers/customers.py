@@ -17,18 +17,21 @@ class PhoneInput(BaseModel):
     label: str = Field(default="Mobile", max_length=30)
 
 
-class CustomerInput(BaseModel):
+class ProfilePatch(BaseModel):
+    customerType: str = Field(default="", max_length=50)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    email: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=100)
+    country: str | None = Field(default=None, max_length=100)
+    dateOfBirth: date | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class CustomerInput(ProfilePatch):
     name: str = Field(min_length=1, max_length=120)
     profilePictureUrl: HttpUrl | None = None
     phones: list[PhoneInput] = Field(default_factory=list, max_length=10)
-    email: str | None = Field(default=None, max_length=200)
     companyName: str | None = Field(default=None, max_length=160)
-    customerType: str = Field(default="", max_length=50)
-    tags: list[str] = Field(default_factory=list, max_length=20)
-    dateOfBirth: date | None = None
-    city: str | None = Field(default=None, max_length=100)
-    country: str | None = Field(default=None, max_length=100)
-    notes: str | None = Field(default=None, max_length=5000)
     erpId: str | None = Field(default=None, max_length=120)
     source: str = Field(default="manual", min_length=1, max_length=40)
 
@@ -205,6 +208,35 @@ async def update_customer(customer_id: UUID, body: CustomerInput, user: dict = D
     async with get_store().pool.acquire() as db, db.transaction():
         await _write_customer(db, customer_id, workspace_id, body, create=False)
     return {"id": customer_id}
+
+
+@router.patch("/{customer_id}")
+async def patch_customer(customer_id: UUID, body: ProfilePatch, user: dict = Depends(require_user)):
+    workspace = _workspace(user)
+    db = get_store().pool
+    changes = body.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(400, "No profile changes supplied.")
+    if "customerType" in changes:
+        name = body.customerType.strip()
+        if name and not await db.fetchval(
+            "select 1 from customer_types where workspace_id=$1 and name=$2", workspace, name
+        ):
+            raise HTTPException(400, "Choose an existing customer type.")
+        changes["customerType"] = name
+    if "tags" in changes:
+        changes["tags"] = _tags(body.tags)
+
+    # Only fields declared on ProfilePatch can be included in the update.
+    columns = {"customerType": "customer_type", "dateOfBirth": "date_of_birth"}
+    assignments = [f"{columns.get(key, key)}=${i}" for i, key in enumerate(changes, 3)]
+    result = await db.execute(
+        f"update customers set {', '.join(assignments)}, updated_at=now() where id=$1 and workspace_id=$2",
+        customer_id, workspace, *changes.values(),
+    )
+    if result == "UPDATE 0":
+        raise HTTPException(404, "Customer not found.")
+    return changes
 
 
 @router.get("/by-phone/{phone}")
